@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дашборд откликов на вакансии</title>
+<style>
+  :root {
+    --bg: #faf9f7;
+    --card-bg: #ffffff;
+    --border: #e5e1da;
+    --text: #2b2825;
+    --muted: #7a7369;
+    --accent: #b3552e;
+    --accent-soft: #f3e3d8;
+    --good: #4c7a4c;
+    --good-soft: #e4efe0;
+    --warn: #a97c1f;
+    --warn-soft: #f6ecd6;
+    --bad: #a13a3a;
+    --bad-soft: #f5e0de;
+    --content-max: 1140px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .page {
+    max-width: var(--content-max);
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 0 0 4px 0;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 0;
+  }
+
+  /* ---------- header block ---------- */
+  .header-block {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .header-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .header-purpose {
+    display: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .header-purpose .label {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: block;
+  }
+  .header-purpose a {
+    color: var(--accent);
+  }
+  @media (min-width: 900px) {
+    .header-block { grid-template-columns: 2fr 1fr; align-items: stretch; }
+    .header-purpose { display: block; }
+  }
+
+  .refresh-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .refresh-btn:hover { background: #f3efe8; }
+
+  /* ---------- funnel block ---------- */
+  .funnel-block {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (min-width: 900px) {
+    .funnel-block { grid-template-columns: 3fr 2fr; align-items: start; }
+  }
+  .funnel-col, .funnel-explain {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .funnel-explain { display: none; }
+  @media (min-width: 900px) {
+    .funnel-explain { display: block; }
+  }
+  .funnel-col h2, .funnel-explain h2 {
+    font-size: 14px;
+    margin: 0 0 14px 0;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .active-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    margin-bottom: 18px;
+  }
+  .active-badge .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .active-badge b { font-size: 14px; }
+
+  /* ---------- воронка (блок 1) ---------- */
+  .fn-card { padding: 18px 22px 24px; }
+  .fn-stage { container-type: inline-size; }
+  /* Ширина воронки подстраивается под ширину карточки; справа остаётся место под цифры */
+  .fn-inner {
+    --fn-gap: 12px;
+    --fn-right-min: 110px;
+    --fn-rh: 84px;
+    --fn-w: clamp(150px, calc(100cqw - var(--fn-right-min) - var(--fn-gap)), 340px);
+    max-width: 700px;
+    margin: 0 auto;
+  }
+  .fn-rows { display: grid; }
+  .fn-row {
+    display: grid;
+    grid-template-columns: var(--fn-w) 1fr;
+    column-gap: var(--fn-gap);
+    height: var(--fn-rh);
+  }
+  .fn-shape { grid-area: 1 / 1; }
+  .fn-label {
+    grid-area: 1 / 1;
+    place-self: center;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    white-space: nowrap;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(10, 30, 70, 0.25);
+  }
+  .fn-label.dark-text { color: #0f2a5c; text-shadow: none; }
+  .fn-name {
+    font-size: clamp(13px, calc(var(--fn-w) * 0.066), 22px);
+    font-weight: 700;
+    line-height: 1;
+  }
+  .fn-conv {
+    font-size: clamp(10px, calc(var(--fn-w) * 0.038), 13px);
+    font-weight: 600;
+    line-height: 1;
+    opacity: 0.9;
+  }
+  .fn-right {
+    grid-area: 1 / 2;
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 5px 0;
+    padding: 6px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    background: linear-gradient(90deg, var(--fn-soft), #fff);
+    border: 1px solid var(--fn-line);
+    border-radius: 12px;
+  }
+  .fn-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 5px; }
+  .fn-icon { font-size: 18px; line-height: 1; }
+  .fn-num { font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .fn-unit { font-size: 11px; color: var(--muted); }
+  .fn-pct b { display: block; font-size: 14px; line-height: 1.2; }
+  .fn-pct span { display: block; font-size: 10px; color: var(--muted); line-height: 1.2; }
+  @container (min-width: 520px) {
+    .fn-inner { --fn-right-min: 250px; --fn-rh: 72px; }
+    .fn-right {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 6px 18px 6px 16px;
+    }
+    .fn-main { flex-wrap: nowrap; gap: 8px; align-items: baseline; }
+    .fn-icon { font-size: 22px; }
+    .fn-num { font-size: 26px; }
+    .fn-unit { font-size: 12px; margin-left: -3px; }
+    .fn-pct { padding-left: 14px; border-left: 1px solid var(--fn-line); }
+    .fn-pct b { font-size: 18px; }
+  }
+  .legend-emoji { width: 22px; text-align: center; font-size: 16px; flex-shrink: 0; }
+
+  .funnel-explain p {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text);
+    margin: 0 0 12px 0;
+  }
+  .funnel-explain .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .funnel-explain .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .funnel-explain .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  /* ---------- month breakdown ---------- */
+  .bar-track {
+    flex: 1;
+    background: #efece6;
+    border-radius: 6px;
+    height: 10px;
+    overflow: hidden;
+  }
+  .month-row {
+    margin-bottom: 14px;
+  }
+  .month-row .month-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .month-row .name {
+    width: 90px;
+    flex-shrink: 0;
+  }
+  .month-row .count {
+    width: 30px;
+    text-align: right;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .count-col {
+    width: 58px;
+    flex-shrink: 0;
+    text-align: right;
+  }
+  .count-col .count {
+    width: auto;
+  }
+  .count-col .pace {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .bar-fill-wrap {
+    display: flex;
+    height: 100%;
+  }
+  .bar-track.tall {
+    height: 22px;
+    border-radius: 6px;
+  }
+  .bar-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    overflow: hidden;
+  }
+  .bar-seg.closed { background: #5c5650; }
+  .bar-seg.active { background: var(--good); }
+  .ai-theme {
+    background: #fdf6e0 !important;
+    border: 1px solid #c98a2c !important;
+  }
+  .ai-theme h2 { color: #8a5a12; }
+  .month-row .count.ai-count {
+    width: auto;
+    min-width: 96px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .month-row.total-row {
+    background: #f0eee9;
+    border-radius: 8px;
+    padding: 10px 10px 16px 10px;
+    margin: 0 0 18px 0;
+    border-bottom: 3px solid #2b2825;
+  }
+  .month-row.total-row .name {
+    font-weight: 700;
+    color: var(--text);
+  }
+  .month-row.total-row .count {
+    font-weight: 700;
+    color: var(--text);
+  }
+  .profile-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    overflow: hidden;
+  }
+  .funnel-explain .legend.legend-wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .state-msg {
+    padding: 40px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <div class="header-block">
+    <div class="header-main">
+      <div>
+        <h1>Дашборд Вадима</h1>
+        <div class="subtitle" id="subtitle">Загрузка данных…</div>
+      </div>
+      <button class="refresh-btn" id="refreshBtn">↻ Обновить</button>
+    </div>
+    <div class="header-purpose" id="headerPurpose">
+      <span class="label">О чём этот дашборд</span>
+      Этот дашборд — верхнеуровневый срез моего процесса поиска работы: сколько и куда я откликаюсь,
+      с каким позиционированием (Profile) и резюме, и какие статусы получают эти отклики.
+      Данные подгружаются в режиме реального времени из
+      <a href="https://docs.google.com/spreadsheets/d/1UIVtm2ctYDMTJui4XPIFR4oVk90rKXrKOaq_tBT55uc/edit?gid=702907983#gid=702907983" target="_blank" rel="noopener">Google-таблицы с историей откликов</a>.
+      Здесь я слежу за динамикой и ищу закономерности в процессе, а не веду детальный учёт
+      по каждой отдельной вакансии.
+    </div>
+  </div>
+
+  <div id="content">
+    <div class="state-msg">Загружаю данные из таблицы…</div>
+  </div>
+
+</div>
+
+<script>
+const SHEET_ID = "1UIVtm2ctYDMTJui4XPIFR4oVk90rKXrKOaq_tBT55uc";
+const GID = "702907983";
+
+// Точные названия колонок в листе (без эвристик/алиасов)
+const COLUMNS = {
+  directory: "Directory",
+  domain: "Домен",
+  date: "Appy date",
+  status: "Status",
+  profile: "Profile",
+  resume: "Resume",
+  ai: "AI",
+  aiLevel: "Уровень AI"
+};
+
+// Уровни AI-вакансий: фиксированный порядок и цвета (жёлто-оранжевая гамма — тема AI-блока)
+const AI_LEVEL_ORDER = ["Легкий", "Средний", "Продвинутый", "Не указан"];
+const AI_LEVEL_COLOR_MAP = {
+  "Легкий": "#f0d264",
+  "Средний": "#e2a640",
+  "Продвинутый": "#8a3f1f",
+  "Не указан": "#4a4540"
+};
+const AI_LEVEL_TEXT_COLOR_MAP = {
+  "Легкий": "#4a3a10",
+  "Средний": "#3a2a0a"
+};
+
+// В данных "Легкий" встречается и как "Легкий", и как "Лёгкий" — сравниваем без учёта ё/е
+function normalizeAiLevel(raw) {
+  const s = String(raw || "").trim().replace(/ё/g, "е").replace(/Ё/g, "Е");
+  if (!s) return "Не указан";
+  const match = AI_LEVEL_ORDER.find(l => l.replace(/ё/g, "е") === s);
+  return match || "Не указан";
+}
+
+// Статусы, из которых складывается воронка (сравнение без учёта регистра/пробелов)
+const FUNNEL_STATUSES = {
+  interviewPotential: ["to apply", "applyed", "resume is checked", "screening", "interview", "refused (after interview)", "job offer!!!"],
+  interviewReal: ["screening", "interview", "refused (after interview)", "job offer!!!"],
+  offer: ["job offer!!!"]
+};
+// «Сейчас в работе»: ждут ответа (принимаем оба написания — applyed и applied) и идут интервью
+const ACTIVE_STATUSES = ["applyed", "applied", "interview"];
+
+// ---------- воронка (блок 1): источник данных — колонки-флаги в таблице ----------
+// Ищем колонки по устойчивой части заголовка: эмодзи и пробелы по краям в названиях не важны.
+const FN_COLS = {
+  applied: "воронка - applied",
+  screening: "воронка скрининг",
+  interview1: "воронка интервью 1",
+  interview2: "воронка интервью 2",
+  interview3: "воронка интервью 3",
+  offer: "воронка офер"
+};
+
+function normHeader(h) {
+  return String(h || "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function findColumnByPart(headers, part) {
+  return headers.find(h => normHeader(h).includes(part)) || null;
+}
+
+// Флаг этапа: 1 / true / "1" — этап пройден; пусто и 0 — нет
+function isFlag(v) {
+  if (v === true) return true;
+  if (typeof v === "number") return v === 1;
+  const s = String(v == null ? "" : v).trim().toLowerCase();
+  return s === "1" || s === "true";
+}
+
+const FN_STAGE_META = [
+  { label: "Отклики", icon: "📝", desc: "Отправила резюме" },
+  { label: "Скрининг", icon: "☎️", desc: "Дошла до скрининга" },
+  { label: "Интервью", icon: "🧑‍💼", desc: "Дошла до первого интервью" },
+  { label: "Оффер", icon: "🎉", desc: "Получила предложение о работе" }
+];
+
+// Первые три этапа — оттенки синего (тёмный → светлый), последний — зелёный
+const FN_PALETTE = [
+  { fill: "#2c68cf", soft: "#eaf0fb", line: "#cbd8f1" },
+  { fill: "#4a95ee", soft: "#eaf3fd", line: "#c8dcf6" },
+  { fill: "#8cc6f8", soft: "#edf6fe", line: "#cfe4f8", darkText: true },
+  { fill: "#2fb463", soft: "#e7f5ec", line: "#c5e6d1" }
+];
+
+// Ширина ступеней (в % от ширины воронки) задаётся по рангу этапа, а не строго пропорционально цифрам —
+// иначе при большом разбросе значений (168 → 2) форма ломается. Точные числа показаны текстом.
+const FN_WIDTHS = [100, 84, 68, 54];
+const FN_TAIL = 42; // ширина «носика» воронки под последним этапом
+
+function fnClip(i) {
+  const top = FN_WIDTHS[i];
+  const bottom = i < FN_WIDTHS.length - 1 ? FN_WIDTHS[i + 1] : FN_TAIL;
+  const ti = (100 - top) / 2;
+  const bi = (100 - bottom) / 2;
+  return `polygon(${ti}% 0, ${100 - ti}% 0, ${100 - bi}% 100%, ${bi}% 100%)`;
+}
+
+// Отклики "закрытые" (по ним уже есть финальное решение) vs "в работе" (ещё в процессе)
+const RESOLUTION_STATUSES = {
+  closed: ["refused (no interview)", "refused (after interview)", "vacancy is archived", "job offer!!!"],
+  active: ["to apply", "applyed", "applied", "resume is checked", "screening", "interview"]
+};
+
+function normStatus(s) {
+  return (s || "").toString().trim().toLowerCase();
+}
+
+function parseDateCell(raw, formatted) {
+  if (typeof raw === "string") {
+    const m = raw.match(/^Date\((\d+),(\d+),(\d+)/);
+    if (m) return new Date(Number(m[1]), Number(m[2]), Number(m[3]));
+  }
+  if (raw instanceof Date) return raw;
+  const candidates = [formatted, raw];
+  for (const c of candidates) {
+    if (!c) continue;
+    const s = String(c).trim();
+    let dm = s.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})$/);
+    if (dm) return new Date(Number(dm[3]), Number(dm[2]) - 1, Number(dm[1]));
+    dm = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (dm) return new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]));
+    const parsed = new Date(s);
+    if (!isNaN(parsed.getTime())) return parsed;
+  }
+  return null;
+}
+
+const MONTH_NAMES_RU = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+
+// Нерабочие праздничные/перенесённые дни РФ на 2026 год (будни, выпадающие на праздники —
+// обычные выходные сб/вс считаются рабочим календарём отдельно и сюда не входят)
+const RU_HOLIDAYS_2026 = new Set([
+  "2026-01-01", "2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09",
+  "2026-02-23",
+  "2026-03-09",
+  "2026-05-01", "2026-05-11",
+  "2026-06-12",
+  "2026-11-04",
+  "2026-12-31"
+]);
+
+function isWorkingDay(date) {
+  const dow = date.getDay(); // 0=вс, 6=сб
+  if (dow === 0 || dow === 6) return false;
+  const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  if (date.getFullYear() === 2026 && RU_HOLIDAYS_2026.has(iso)) return false;
+  return true;
+}
+
+// Рабочих дней в месяце целиком
+function workingDaysInMonth(year, month0) {
+  const daysInMonth = new Date(year, month0 + 1, 0).getDate();
+  let n = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    if (isWorkingDay(new Date(year, month0, d))) n++;
+  }
+  return n;
+}
+
+// Рабочих дней в месяце с 1 числа по upToDay включительно
+function workingDaysElapsed(year, month0, upToDay) {
+  let n = 0;
+  for (let d = 1; d <= upToDay; d++) {
+    if (isWorkingDay(new Date(year, month0, d))) n++;
+  }
+  return n;
+}
+
+// Скорость подачи откликов (откликов в неделю) для месяца monthKey ("YYYY-MM")
+function weeklyPace(monthKey, count) {
+  const [y, m] = monthKey.split("-").map(Number);
+  const year = y, month0 = m - 1;
+  const today = new Date();
+  const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month0;
+  const workDays = isCurrentMonth ? workingDaysElapsed(year, month0, today.getDate()) : workingDaysInMonth(year, month0);
+  if (workDays <= 0) return null;
+  return (count / workDays) * 5;
+}
+
+function findColumn(headers, exactName) {
+  return headers.find(h => h.trim() === exactName) || null;
+}
+
+function humanizeProfile(raw) {
+  if (!raw) return "Не определено";
+  let s = String(raw).trim();
+  s = s.replace(/^\d+_?/, "").replace(/^profile_/i, "");
+  s = s.replace(/([A-ZА-Я]+)([A-ZА-Я][a-zа-я])/g, "$1 $2");
+  s = s.replace(/([a-zа-я])([A-ZА-Я])/g, "$1 $2");
+  s = s.replace(/_/g, " ").trim();
+  return s || "Не определено";
+}
+
+// Фиксированные цвета и порядок профилей (заданы вручную, не по частоте в данных)
+const PROFILE_COLOR_MAP = {
+  "Agile Coach": "#1f4d33",
+  "Scrum Master": "#8fc98f",
+  "Transformation Lead": "#a8b93c",
+  "Delivery Lead": "#3a6ea5",
+  "AI Integrator": "#c9c5bd",
+  "Methodologist": "#8a6d1f",
+  "Project Manager": "#4a4540",
+  "Не определено": "#1a1a1a"
+};
+const PROFILE_ORDER = ["Agile Coach", "Scrum Master", "Transformation Lead", "Delivery Lead", "AI Integrator", "Methodologist", "Project Manager", "Не определено"];
+// светлые фоны (Scrum Master, Transformation Lead, AI Integrator) требуют тёмного текста для контраста
+const PROFILE_TEXT_COLOR_MAP = {
+  "Scrum Master": "#1f3d1f",
+  "Transformation Lead": "#3a3a10",
+  "AI Integrator": "#3a3a3a"
+};
+// запасная палитра — на случай, если в данных появится профиль вне списка выше
+const PROFILE_PALETTE = ["#b3552e", "#4c7a4c", "#3f6b8f", "#a97c1f", "#7a5ea8", "#a13a3a", "#2f7d76", "#8f8f3f"];
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function render(rows, headers) {
+  const subtitle = document.getElementById("subtitle");
+  const content = document.getElementById("content");
+
+  if (!rows.length) {
+    subtitle.textContent = "Данные не найдены";
+    content.innerHTML = '<div class="state-msg">В таблице нет строк с данными.</div>';
+    return;
+  }
+
+  const directoryCol = findColumn(headers, COLUMNS.directory);
+  const domainCol = findColumn(headers, COLUMNS.domain);
+  const dateCol = findColumn(headers, COLUMNS.date);
+  const statusCol = findColumn(headers, COLUMNS.status);
+  const profileCol = findColumn(headers, COLUMNS.profile);
+  const resumeCol = findColumn(headers, COLUMNS.resume);
+  const aiCol = findColumn(headers, COLUMNS.ai);
+  const aiLevelCol = findColumn(headers, COLUMNS.aiLevel);
+
+  subtitle.textContent = `Всего откликов: ${rows.length} · обновлено ${new Date().toLocaleString("ru-RU")}`;
+
+  // ---- статистика по месяцам ----
+  const monthCounts = {};
+  const monthClosed = {};
+  const monthActive = {};
+  if (dateCol) {
+    rows.forEach(r => {
+      const raw = r.__raw ? r.__raw[dateCol] : null;
+      const d = parseDateCell(raw, r[dateCol]);
+      if (d && !isNaN(d.getTime())) {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        monthCounts[key] = (monthCounts[key] || 0) + 1;
+        const s = statusCol ? normStatus(r[statusCol]) : "";
+        if (RESOLUTION_STATUSES.closed.includes(s)) monthClosed[key] = (monthClosed[key] || 0) + 1;
+        if (RESOLUTION_STATUSES.active.includes(s)) monthActive[key] = (monthActive[key] || 0) + 1;
+      }
+    });
+  }
+  const sortedMonths = Object.entries(monthCounts).sort((a, b) => a[0].localeCompare(b[0]));
+  const maxMonthCount = sortedMonths.length ? Math.max(...sortedMonths.map(m => m[1])) : 1;
+
+  function formatMonthLabel(key) {
+    const [y, m] = key.split("-");
+    return `${MONTH_NAMES_RU[Number(m) - 1]} ${y}`;
+  }
+
+  // ---- профили по месяцам ----
+  const profileTotals = {};
+  const monthProfileCounts = {}; // { monthKey: { profileName: count } }
+  if (profileCol && dateCol) {
+    rows.forEach(r => {
+      const raw = r.__raw ? r.__raw[dateCol] : null;
+      const d = parseDateCell(raw, r[dateCol]);
+      if (!d || isNaN(d.getTime())) return;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const profile = humanizeProfile(r[profileCol]);
+      profileTotals[profile] = (profileTotals[profile] || 0) + 1;
+      if (!monthProfileCounts[key]) monthProfileCounts[key] = {};
+      monthProfileCounts[key][profile] = (monthProfileCounts[key][profile] || 0) + 1;
+    });
+  }
+  const seenProfiles = new Set(Object.keys(profileTotals));
+  const profileOrder = PROFILE_ORDER.filter(name => seenProfiles.has(name));
+  // на случай, если в данных встретится профиль вне заданного списка — добавляем его в конец
+  Object.keys(profileTotals).forEach(name => { if (!PROFILE_ORDER.includes(name)) profileOrder.push(name); });
+  const profileColor = {};
+  profileOrder.forEach((name, i) => {
+    profileColor[name] = PROFILE_COLOR_MAP[name] || PROFILE_PALETTE[i % PROFILE_PALETTE.length];
+  });
+
+  // ---- AI-отклики по месяцам ----
+  const monthAiCount = {};       // { monthKey: количество откликов с AI = "да" }
+  const monthAiLevelCounts = {}; // { monthKey: { level: count } }
+  let totalAiAllTime = 0;
+  const totalAiLevelAllTime = {};
+  if (aiCol && dateCol) {
+    rows.forEach(r => {
+      const raw = r.__raw ? r.__raw[dateCol] : null;
+      const d = parseDateCell(raw, r[dateCol]);
+      if (!d || isNaN(d.getTime())) return;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const isAi = String(r[aiCol] || "").trim().toLowerCase() === "да";
+      if (!isAi) return;
+      monthAiCount[key] = (monthAiCount[key] || 0) + 1;
+      totalAiAllTime++;
+      const level = aiLevelCol ? String(r[aiLevelCol] || "").trim() : "";
+      const bucket = normalizeAiLevel(level);
+      if (!monthAiLevelCounts[key]) monthAiLevelCounts[key] = {};
+      monthAiLevelCounts[key][bucket] = (monthAiLevelCounts[key][bucket] || 0) + 1;
+      totalAiLevelAllTime[bucket] = (totalAiLevelAllTime[bucket] || 0) + 1;
+    });
+  }
+  const maxAiCount = Math.max(1, ...Object.values(monthAiCount));
+  const totalResponsesWithDate = Object.values(monthCounts).reduce((a, b) => a + b, 0);
+
+  // ---- AI-собеседования по месяцам ----
+  const monthRealInterview = {};      // { monthKey: количество "реальных" собеседований (screening/interview/refused after interview/offer) }
+  const monthAiInterview = {};        // { monthKey: из них с AI = "да" }
+  const monthAiInterviewLevelCounts = {}; // { monthKey: { level: count } }
+  let totalRealInterviewAllTime = 0;
+  let totalAiInterviewAllTime = 0;
+  const totalAiInterviewLevelAllTime = {};
+  if (statusCol && dateCol) {
+    rows.forEach(r => {
+      const raw = r.__raw ? r.__raw[dateCol] : null;
+      const d = parseDateCell(raw, r[dateCol]);
+      if (!d || isNaN(d.getTime())) return;
+      const s = normStatus(r[statusCol]);
+      if (!FUNNEL_STATUSES.interviewReal.includes(s)) return;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      monthRealInterview[key] = (monthRealInterview[key] || 0) + 1;
+      totalRealInterviewAllTime++;
+      const isAi = aiCol ? String(r[aiCol] || "").trim().toLowerCase() === "да" : false;
+      if (!isAi) return;
+      monthAiInterview[key] = (monthAiInterview[key] || 0) + 1;
+      totalAiInterviewAllTime++;
+      const level = aiLevelCol ? String(r[aiLevelCol] || "").trim() : "";
+      const bucket = normalizeAiLevel(level);
+      if (!monthAiInterviewLevelCounts[key]) monthAiInterviewLevelCounts[key] = {};
+      monthAiInterviewLevelCounts[key][bucket] = (monthAiInterviewLevelCounts[key][bucket] || 0) + 1;
+      totalAiInterviewLevelAllTime[bucket] = (totalAiInterviewLevelAllTime[bucket] || 0) + 1;
+    });
+  }
+  const maxRealInterview = Math.max(1, ...Object.values(monthRealInterview));
+
+  // ---- воронка ----
+  // Источник — колонки-флаги в таблице: 1 = отклик дошёл до этапа, пусто или 0 = нет.
+  const fnCols = {};
+  Object.keys(FN_COLS).forEach(k => { fnCols[k] = findColumnByPart(headers, FN_COLS[k]); });
+  const fnMissing = ["applied", "screening", "interview1", "offer"].filter(k => !fnCols[k]);
+  const fnSum = col => (col ? rows.reduce((acc, r) => acc + (isFlag(r.__raw ? r.__raw[col] : r[col]) ? 1 : 0), 0) : 0);
+  const level1 = fnSum(fnCols.applied);
+  const level2 = fnSum(fnCols.screening);
+  const level3 = fnSum(fnCols.interview1);
+  const level4 = fnSum(fnCols.offer);
+  const round2 = fnSum(fnCols.interview2);
+  const round3 = fnSum(fnCols.interview3);
+
+  let activeCount = 0;
+  if (statusCol) {
+    rows.forEach(r => { if (ACTIVE_STATUSES.includes(normStatus(r[statusCol]))) activeCount++; });
+  }
+  const fmtPct = (a, b) => (b > 0 ? (a / b * 100).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + "%" : "—");
+  const fnNums = [level1, level2, level3, level4];
+
+  let html = "";
+
+  // funnel block
+  html += '<div class="funnel-block fn-block">';
+  html += '<div class="funnel-col fn-card"><h2>Воронка откликов</h2>';
+  html += `<div class="active-badge"><span class="dot"></span><span>Сейчас в работе: <b>${activeCount}</b> ${activeCount === 1 ? "отклик ожидает" : "откликов ожидают"} решения</span></div>`;
+
+  if (fnMissing.length) {
+    html += `<div class="state-msg">Не найдены колонки воронки: ${escapeHtml(fnMissing.map(k => FN_COLS[k]).join(", "))}.<br>Проверьте заголовки колонок в таблице.</div>`;
+  } else {
+    html += '<div class="fn-stage"><div class="fn-inner"><div class="fn-rows">';
+    FN_STAGE_META.forEach((m, i) => {
+      const pal = FN_PALETTE[i];
+      // у Скрининга, Интервью и Оффера рядом с названием — маленький процент от предыдущего этапа
+      const conv = i > 0 ? fmtPct(fnNums[i], fnNums[i - 1]) : "";
+      html += `
+        <div class="fn-row" style="--fn-soft:${pal.soft};--fn-line:${pal.line}">
+          <div class="fn-shape" style="background:${pal.fill};clip-path:${fnClip(i)}"></div>
+          <div class="fn-label${pal.darkText ? " dark-text" : ""}">
+            <span class="fn-name">${escapeHtml(m.label)}</span>${conv ? `<span class="fn-conv">${conv}</span>` : ""}
+          </div>
+          <div class="fn-right">
+            <div class="fn-main">
+              <span class="fn-icon" title="${escapeHtml(m.desc)}">${m.icon}</span>
+              <span class="fn-num">${fnNums[i]}</span><span class="fn-unit">шт.</span>
+            </div>
+            <div class="fn-pct"><b>${i === 0 ? "100%" : fmtPct(fnNums[i], level1)}</b><span>от откликов</span></div>
+          </div>
+        </div>`;
+    });
+    html += '</div></div></div>'; // .fn-rows, .fn-inner, .fn-stage
+  }
+  html += '</div>'; // .funnel-col
+
+  html += `
+    <div class="funnel-explain">
+      <h2>Что это значит</h2>
+      <p>Воронка показывает, как мои отклики проходят путь от «отправила резюме» до «получила предложение о работе».
+      Справа — сколько откликов дошло до каждого этапа (в штуках) и какую долю это составляет от всех откликов.</p>
+      <p>Маленькая цифра рядом с названием этапа на воронке — доля от предыдущего этапа. Она показывает, где отсев больше всего:
+      если из 100 откликов только 10 доходят до скрининга — это узкое место на входе (резюме или подбор вакансий),
+      а если из 10 интервью 8 заканчиваются предложением — это сильный этап собеседований.</p>
+      <p>«Интервью» — это отклики, дошедшие хотя бы до первого интервью. Из них второй раунд прошли ${round2}, третий — ${round3}.
+      Вакансии, где меня нашёл рекрутер, в «Отклики» не входят и попадают в воронку начиная со скрининга.</p>
+      <div class="legend">
+        ${FN_STAGE_META.map(m => `<div class="legend-row"><span class="legend-emoji">${m.icon}</span>${escapeHtml(m.desc)}</div>`).join("")}
+      </div>
+    </div>`;
+  html += '</div>'; // .funnel-block
+
+  // month breakdown
+  if (sortedMonths.length) {
+    html += '<div class="funnel-block">';
+    html += '<div class="funnel-col"><h2>По месяцам (дата подачи)</h2>';
+    sortedMonths.forEach(([key, count]) => {
+      const totalPct = Math.round((count / maxMonthCount) * 100);
+      const closed = monthClosed[key] || 0;
+      const active = monthActive[key] || 0;
+      const closedShare = count > 0 ? (closed / count) * 100 : 0;
+      const activeShare = count > 0 ? (active / count) * 100 : 0;
+      const pace = weeklyPace(key, count);
+      const paceText = pace !== null ? `${Math.round(pace)} в нед` : "";
+      html += `
+        <div class="month-row">
+          <div class="month-top">
+            <div class="name">${escapeHtml(formatMonthLabel(key))}</div>
+            <div class="bar-track tall"><div class="bar-fill-wrap" style="width:${totalPct}%">
+              <div class="bar-seg closed" style="width:${closedShare}%">${closed > 0 ? closed : ""}</div>
+              <div class="bar-seg active" style="width:${activeShare}%">${active > 0 ? active : ""}</div>
+            </div></div>
+            <div class="count-col">
+              <div class="count">${count}</div>
+              <div class="pace">${paceText}</div>
+            </div>
+          </div>
+        </div>`;
+    });
+    html += '</div>'; // .funnel-col
+
+    html += `
+      <div class="funnel-explain">
+        <h2>Что это значит</h2>
+        <p>Для каждого месяца показано, сколько откликов было отправлено, а из них — сколько уже получили
+        окончательный результат («закрыто»: отказ, архивация вакансии или предложение о работе), а сколько
+        ещё ждут ответа («в работе»: отклик отправлен, идёт скрининг или собеседование).</p>
+        <p>Высота/яркость плашки месяца показывает общую активность отклика в этот период, а деление на два
+        цвета — насколько по этому месяцу уже есть ясность, а насколько процесс ещё не завершён.</p>
+        <p>Число вида «5 в нед» под общим количеством откликов — это <b>средняя скорость подачи откликов
+        в неделю</b> за этот месяц: сколько откликов в среднем уходило за одну рабочую неделю. Считается
+        по рабочим дням месяца (для текущего, ещё не закончившегося месяца — по уже прошедшим рабочим дням),
+        с учётом официальных праздников и переносов выходных 2026 года — чтобы короткий месяц с праздниками
+        не выглядел так, будто отклики подавались медленнее, чем на самом деле.</p>
+        <div class="legend">
+          <div class="legend-row"><span class="legend-swatch" style="background:#5c5650"></span>Закрытые отклики</div>
+          <div class="legend-row"><span class="legend-swatch" style="background:var(--good)"></span>Отклики в работе</div>
+        </div>
+      </div>`;
+    html += '</div>'; // .funnel-block
+  }
+
+  // profiles by month
+  if (sortedMonths.length && profileCol) {
+    const grandTotal = Object.values(profileTotals).reduce((a, b) => a + b, 0);
+    html += '<div class="funnel-block">';
+    html += '<div class="funnel-col"><h2>Профили по месяцам</h2>';
+
+    // выделенная строка — итог по профилям за всё время
+    let totalSegmentsHtml = "";
+    profileOrder.forEach(name => {
+      const c = profileTotals[name] || 0;
+      if (c === 0) return;
+      const share = grandTotal > 0 ? (c / grandTotal) * 100 : 0;
+      totalSegmentsHtml += `<div class="profile-seg" style="width:${share}%;background:${profileColor[name]};color:${PROFILE_TEXT_COLOR_MAP[name] || "#fff"}" title="${escapeHtml(name)}">${c}</div>`;
+    });
+    html += `
+      <div class="month-row total-row">
+        <div class="month-top">
+          <div class="name">Всего</div>
+          <div class="bar-track tall"><div class="bar-fill-wrap" style="width:100%">${totalSegmentsHtml}</div></div>
+          <div class="count">${grandTotal}</div>
+        </div>
+      </div>`;
+
+    sortedMonths.forEach(([key, count]) => {
+      const perProfile = monthProfileCounts[key] || {};
+      let segmentsHtml = "";
+      profileOrder.forEach(name => {
+        const c = perProfile[name] || 0;
+        if (c === 0) return;
+        const share = count > 0 ? (c / count) * 100 : 0;
+        segmentsHtml += `<div class="profile-seg" style="width:${share}%;background:${profileColor[name]};color:${PROFILE_TEXT_COLOR_MAP[name] || "#fff"}" title="${escapeHtml(name)}">${c}</div>`;
+      });
+      html += `
+        <div class="month-row">
+          <div class="month-top">
+            <div class="name">${escapeHtml(formatMonthLabel(key))}</div>
+            <div class="bar-track tall"><div class="bar-fill-wrap" style="width:100%">${segmentsHtml}</div></div>
+            <div class="count">${count}</div>
+          </div>
+        </div>`;
+    });
+    html += '</div>'; // .funnel-col
+
+    html += `
+      <div class="funnel-explain">
+        <h2>Что это значит</h2>
+        <p>Здесь показано, с каким позиционированием (профилем) я откликалась на вакансии в каждый месяц —
+        например, как Agile Coach, Scrum Master или Project Manager.</p>
+        <p>В отличие от предыдущей диаграммы, где длина плашки показывала общее число откликов за месяц,
+        здесь длина плашки у всех месяцев одинаковая — потому что важно не количество откликов, а то,
+        <b>из каких долей (%) оно складывалось</b>: какую часть месяца заняли отклики с одним профилем,
+        а какую — с другим. Цифры на цветных участках — это фактическое число откликов, а не проценты;
+        общее число откликов за месяц по-прежнему показано числом справа.</p>
+        <div class="legend legend-wrap">
+          ${profileOrder.map(name => `<div class="legend-row"><span class="legend-swatch" style="background:${profileColor[name]}"></span>${escapeHtml(name)}</div>`).join("")}
+        </div>
+      </div>`;
+    html += '</div>'; // .funnel-block
+  }
+
+  // AI-отклики по месяцам
+  if (sortedMonths.length && aiCol) {
+    const totalPct = (n) => (totalResponsesWithDate > 0 ? Math.round((n / totalResponsesWithDate) * 100) : 0);
+
+    html += '<div class="funnel-block">';
+    html += '<div class="funnel-col ai-theme"><h2>AI-фокус: отклики по месяцам</h2>';
+
+    // строка "Всего" — по аналогии с блоком профилей
+    let totalLevelSegments = "";
+    AI_LEVEL_ORDER.forEach(level => {
+      const c = totalAiLevelAllTime[level] || 0;
+      if (c === 0) return;
+      const share = totalAiAllTime > 0 ? (c / totalAiAllTime) * 100 : 0;
+      totalLevelSegments += `<div class="profile-seg" style="width:${share}%;background:${AI_LEVEL_COLOR_MAP[level]};color:${AI_LEVEL_TEXT_COLOR_MAP[level] || "#fff"}" title="${escapeHtml(level)}">${c}</div>`;
+    });
+    html += `
+      <div class="month-row total-row">
+        <div class="month-top">
+          <div class="name">Всего</div>
+          <div class="bar-track tall"><div class="bar-fill-wrap" style="width:100%">${totalLevelSegments}</div></div>
+          <div class="count ai-count">${totalAiAllTime} из ${totalResponsesWithDate} (${totalPct(totalAiAllTime)}%)</div>
+        </div>
+      </div>`;
+
+    sortedMonths.forEach(([key]) => {
+      const monthTotal = monthCounts[key] || 0;
+      const aiCount = monthAiCount[key] || 0;
+      const widthPct = Math.round((aiCount / maxAiCount) * 100);
+      const levelCounts = monthAiLevelCounts[key] || {};
+      let segmentsHtml = "";
+      AI_LEVEL_ORDER.forEach(level => {
+        const c = levelCounts[level] || 0;
+        if (c === 0) return;
+        const share = aiCount > 0 ? (c / aiCount) * 100 : 0;
+        segmentsHtml += `<div class="profile-seg" style="width:${share}%;background:${AI_LEVEL_COLOR_MAP[level]};color:${AI_LEVEL_TEXT_COLOR_MAP[level] || "#fff"}" title="${escapeHtml(level)}">${c}</div>`;
+      });
+      const pct = monthTotal > 0 ? Math.round((aiCount / monthTotal) * 100) : 0;
+      html += `
+        <div class="month-row">
+          <div class="month-top">
+            <div class="name">${escapeHtml(formatMonthLabel(key))}</div>
+            <div class="bar-track tall"><div class="bar-fill-wrap" style="width:${widthPct}%">${segmentsHtml}</div></div>
+            <div class="count ai-count">${aiCount} из ${monthTotal} (${pct}%)</div>
+          </div>
+        </div>`;
+    });
+    html += '</div>'; // .funnel-col
+
+    html += `
+      <div class="funnel-explain ai-theme">
+        <h2>Что это значит</h2>
+        <p>11 сентября я поставила себе цель: получить приглашение на работу, связанное с AI-направлением,
+        чтобы дальше развиваться именно в этой области. Чтобы двигаться к этой цели осознанно, мне важно
+        видеть, как меняется доля AI-вакансий среди моих откликов месяц за месяцем — это первый шаг
+        до собеседований, и его тоже стоит отслеживать отдельно.</p>
+        <p>Для каждого месяца показано: сколько откликов было связано с AI (текст вида «2 из 52 (3%)» —
+        то есть 2 AI-отклика из 52 всего, это 3%), и на каком уровне сложности AI были эти вакансии —
+        Лёгкий, Средний или Продвинутый. Длина закрашенной части сравнивает месяцы между собой
+        по количеству AI-откликов, а строка «Всего» вверху — это итог по всем месяцам сразу.</p>
+        <div class="legend legend-wrap">
+          ${AI_LEVEL_ORDER.map(level => `<div class="legend-row"><span class="legend-swatch" style="background:${AI_LEVEL_COLOR_MAP[level]}"></span>${escapeHtml(level)}</div>`).join("")}
+        </div>
+      </div>`;
+    html += '</div>'; // .funnel-block
+  }
+
+  // AI-собеседования по месяцам
+  if (sortedMonths.length && statusCol && aiCol) {
+    const REGULAR_LABEL = "Обычные (не AI)";
+    const REGULAR_COLOR = "#5c5650";
+
+    html += '<div class="funnel-block">';
+    html += '<div class="funnel-col ai-theme"><h2>AI-собеседования по месяцам</h2>';
+
+    let totalInterviewLevelSegments = "";
+    AI_LEVEL_ORDER.forEach(level => {
+      const c = totalAiInterviewLevelAllTime[level] || 0;
+      if (c === 0) return;
+      const share = totalRealInterviewAllTime > 0 ? (c / totalRealInterviewAllTime) * 100 : 0;
+      totalInterviewLevelSegments += `<div class="profile-seg" style="width:${share}%;background:${AI_LEVEL_COLOR_MAP[level]};color:${AI_LEVEL_TEXT_COLOR_MAP[level] || "#fff"}" title="${escapeHtml(level)}">${c}</div>`;
+    });
+    const totalRegular = totalRealInterviewAllTime - totalAiInterviewAllTime;
+    if (totalRegular > 0) {
+      const share = totalRealInterviewAllTime > 0 ? (totalRegular / totalRealInterviewAllTime) * 100 : 0;
+      totalInterviewLevelSegments += `<div class="profile-seg" style="width:${share}%;background:${REGULAR_COLOR};color:#fff" title="${REGULAR_LABEL}">${totalRegular}</div>`;
+    }
+    html += `
+      <div class="month-row total-row">
+        <div class="month-top">
+          <div class="name">Всего</div>
+          <div class="bar-track tall"><div class="bar-fill-wrap" style="width:100%">${totalInterviewLevelSegments}</div></div>
+          <div class="count ai-count">${totalAiInterviewAllTime} из ${totalRealInterviewAllTime}</div>
+        </div>
+      </div>`;
+
+    sortedMonths.forEach(([key]) => {
+      const monthReal = monthRealInterview[key] || 0;
+      const monthAi = monthAiInterview[key] || 0;
+      const monthRegular = monthReal - monthAi;
+      const widthPct = Math.round((monthReal / maxRealInterview) * 100);
+      const levelCounts = monthAiInterviewLevelCounts[key] || {};
+      let segmentsHtml = "";
+      AI_LEVEL_ORDER.forEach(level => {
+        const c = levelCounts[level] || 0;
+        if (c === 0) return;
+        const share = monthReal > 0 ? (c / monthReal) * 100 : 0;
+        segmentsHtml += `<div class="profile-seg" style="width:${share}%;background:${AI_LEVEL_COLOR_MAP[level]};color:${AI_LEVEL_TEXT_COLOR_MAP[level] || "#fff"}" title="${escapeHtml(level)}">${c}</div>`;
+      });
+      if (monthRegular > 0) {
+        const share = monthReal > 0 ? (monthRegular / monthReal) * 100 : 0;
+        segmentsHtml += `<div class="profile-seg" style="width:${share}%;background:${REGULAR_COLOR};color:#fff" title="${REGULAR_LABEL}">${monthRegular}</div>`;
+      }
+      html += `
+        <div class="month-row">
+          <div class="month-top">
+            <div class="name">${escapeHtml(formatMonthLabel(key))}</div>
+            <div class="bar-track tall"><div class="bar-fill-wrap" style="width:${widthPct}%">${segmentsHtml}</div></div>
+            <div class="count ai-count">${monthAi} из ${monthReal}</div>
+          </div>
+        </div>`;
+    });
+    html += '</div>'; // .funnel-col
+
+    html += `
+      <div class="funnel-explain ai-theme">
+        <h2>Что это значит</h2>
+        <p>Это следующий шаг после доли AI-откликов: сколько моих <b>реальных собеседований</b>
+        (скрининг, интервью, отказ после интервью или оффер) были именно по AI-вакансиям. Это тоже
+        часть движения к моей цели — важно не только откликаться на AI-вакансии, но и доходить
+        по ним до разговора с работодателем.</p>
+        <p>Так как AI-собеседований пока единицы, сравнивать месяцы только между собой по их числу
+        было не очень наглядно. Поэтому теперь длина закрашенной части — это все собеседования месяца
+        (и AI, и обычные), а внутри она делится по цвету: оттенки оранжевого — AI-собеседования
+        (по уровню сложности), тёмно-серый — обычные, не связанные с AI. Так сразу видно и общий объём
+        собеседований, и какую его часть занимает AI. Текст «3 из 5» по-прежнему означает: 3 из 5
+        собеседований месяца — по AI.</p>
+        <p><b>Важный нюанс:</b> месяц здесь — это месяц, когда был отправлен отклик, а не месяц,
+        когда фактически прошло собеседование. Собеседование может состояться сильно позже отклика,
+        поэтому у месяца с самым большим числом откликов (например, август) собеседований на диаграмме
+        может быть мало или совсем не быть — это не ошибка, а просто разный горизонт: отклики видно
+        сразу, а собеседования по ним ещё могут быть впереди.</p>
+        <div class="legend legend-wrap">
+          ${AI_LEVEL_ORDER.map(level => `<div class="legend-row"><span class="legend-swatch" style="background:${AI_LEVEL_COLOR_MAP[level]}"></span>${escapeHtml(level)}</div>`).join("")}
+          <div class="legend-row"><span class="legend-swatch" style="background:${REGULAR_COLOR}"></span>${REGULAR_LABEL}</div>
+        </div>
+      </div>`;
+    html += '</div>'; // .funnel-block
+  }
+
+  content.innerHTML = html;
+}
+
+let jsonpCallbackCounter = 0;
+
+function loadData() {
+  document.getElementById("content").innerHTML = '<div class="state-msg">Загружаю данные из таблицы…</div>';
+  document.getElementById("subtitle").textContent = "Загрузка данных…";
+
+  const callbackName = "gvizCallback_" + (jsonpCallbackCounter++);
+  const timeoutId = setTimeout(() => {
+    if (window[callbackName]) {
+      showError("Превышено время ожидания ответа от Google Sheets.");
+      delete window[callbackName];
+    }
+  }, 12000);
+
+  window[callbackName] = function (json) {
+    clearTimeout(timeoutId);
+    delete window[callbackName];
+    script.remove();
+    try {
+      const cols = json.table.cols.map((c, i) => (c.label && c.label.trim()) || c.id || ("col" + i));
+      const rows = json.table.rows
+        .map(r => {
+          const obj = {};
+          const raw = {};
+          r.c.forEach((cell, i) => {
+            const formatted = cell ? (cell.f !== undefined && cell.f !== null ? cell.f : (cell.v !== undefined && cell.v !== null ? cell.v : "")) : "";
+            obj[cols[i]] = formatted;
+            raw[cols[i]] = cell ? cell.v : null;
+          });
+          obj.__raw = raw;
+          return obj;
+        })
+        .filter(r => Object.keys(r).some(k => k !== "__raw" && String(r[k]).trim() !== ""));
+      render(rows, cols);
+    } catch (e) {
+      showError("Не удалось разобрать ответ таблицы: " + e.message);
+    }
+  };
+
+  const script = document.createElement("script");
+  script.src = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler:${callbackName}&gid=${GID}`;
+  script.onerror = () => {
+    clearTimeout(timeoutId);
+    showError("Не удалось загрузить скрипт с данными. Проверьте, что доступ к листу открыт по ссылке.");
+  };
+  document.body.appendChild(script);
+}
+
+function showError(message) {
+  document.getElementById("subtitle").textContent = "Не удалось загрузить данные";
+  document.getElementById("content").innerHTML = `
+    <div class="state-msg">
+      ${escapeHtml(message)}<br>
+      Убедитесь, что доступ к листу открыт по ссылке ("Кто угодно с ссылкой — Читатель"),
+      и попробуйте обновить.
+    </div>`;
+}
+
+document.getElementById("refreshBtn").addEventListener("click", loadData);
+loadData();
+</script>
+
+</body>
+</html>
