@@ -434,6 +434,7 @@ const ACTIVE_STATUSES = ["applyed", "applied", "interview"];
 // Ищем колонки по устойчивой части заголовка: эмодзи и пробелы по краям в названиях не важны.
 const FN_COLS = {
   applied: "воронка - applied",
+  views: "резюме просмотрено",
   screening: "воронка скрининг",
   interview1: "воронка интервью 1",
   interview2: "воронка интервью 2",
@@ -459,14 +460,16 @@ function isFlag(v) {
 
 const FN_STAGE_META = [
   { label: "Отклики", icon: "📝", desc: "Отправила резюме" },
+  { label: "Просмотры", icon: "👀", desc: "Работодатель просмотрел резюме" },
   { label: "Скрининг", icon: "☎️", desc: "Дошла до скрининга" },
   { label: "Интервью", icon: "🧑‍💼", desc: "Дошла до первого интервью" },
   { label: "Оффер", icon: "🎉", desc: "Получила предложение о работе" }
 ];
 
-// Первые три этапа — оттенки синего (тёмный → светлый), последний — зелёный
+// Первые четыре этапа — оттенки синего (тёмный → светлый), последний — зелёный
 const FN_PALETTE = [
   { fill: "#2c68cf", soft: "#eaf0fb", line: "#cbd8f1" },
+  { fill: "#3a7fdc", soft: "#eaf2fc", line: "#c9daf3" },
   { fill: "#4a95ee", soft: "#eaf3fd", line: "#c8dcf6" },
   { fill: "#8cc6f8", soft: "#edf6fe", line: "#cfe4f8", darkText: true },
   { fill: "#2fb463", soft: "#e7f5ec", line: "#c5e6d1" }
@@ -474,8 +477,8 @@ const FN_PALETTE = [
 
 // Ширина ступеней (в % от ширины воронки) задаётся по рангу этапа, а не строго пропорционально цифрам —
 // иначе при большом разбросе значений (168 → 2) форма ломается. Точные числа показаны текстом.
-const FN_WIDTHS = [100, 84, 68, 54];
-const FN_TAIL = 42; // ширина «носика» воронки под последним этапом
+const FN_WIDTHS = [100, 87, 74, 61, 48];
+const FN_TAIL = 40; // ширина «носика» воронки под последним этапом
 
 function fnClip(i) {
   const top = FN_WIDTHS[i];
@@ -738,9 +741,10 @@ function render(rows, headers) {
   // Источник — колонки-флаги в таблице: 1 = отклик дошёл до этапа, пусто или 0 = нет.
   const fnCols = {};
   Object.keys(FN_COLS).forEach(k => { fnCols[k] = findColumnByPart(headers, FN_COLS[k]); });
-  const fnMissing = ["applied", "screening", "interview1", "offer"].filter(k => !fnCols[k]);
+  const fnMissing = ["applied", "views", "screening", "interview1", "offer"].filter(k => !fnCols[k]);
   const fnSum = col => (col ? rows.reduce((acc, r) => acc + (isFlag(r.__raw ? r.__raw[col] : r[col]) ? 1 : 0), 0) : 0);
   const level1 = fnSum(fnCols.applied);
+  const levelViews = fnSum(fnCols.views);
   const level2 = fnSum(fnCols.screening);
   const level3 = fnSum(fnCols.interview1);
   const level4 = fnSum(fnCols.offer);
@@ -752,7 +756,7 @@ function render(rows, headers) {
     rows.forEach(r => { if (ACTIVE_STATUSES.includes(normStatus(r[statusCol]))) activeCount++; });
   }
   const fmtPct = (a, b) => (b > 0 ? (a / b * 100).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + "%" : "—");
-  const fnNums = [level1, level2, level3, level4];
+  const fnNums = [level1, levelViews, level2, level3, level4];
 
   let html = "";
 
@@ -796,6 +800,7 @@ function render(rows, headers) {
       <p>Маленькая цифра рядом с названием этапа на воронке — доля от предыдущего этапа. Она показывает, где отсев больше всего:
       если из 100 откликов только 10 доходят до скрининга — это узкое место на входе (резюме или подбор вакансий),
       а если из 10 интервью 8 заканчиваются предложением — это сильный этап собеседований.</p>
+      <p>«Просмотры» — отклики, на которые работодатель посмотрел резюме (отмечено цифрой 1 в колонке «👀-резюме просмотрено»). Считаются только работодатели, на вакансии которых я откликалась. Скрининг может быть и без отмеченного просмотра (например, если нашёл рекрутёр), поэтому доля скрининга от просмотров может быть неточной.</p>
       <p>«Интервью» — это отклики, дошедшие хотя бы до первого интервью. Из них второй раунд прошли ${round2}, третий — ${round3}.
       Вакансии, где меня нашёл рекрутер, в «Отклики» не входят и попадают в воронку начиная со скрининга.</p>
       <div class="legend">
