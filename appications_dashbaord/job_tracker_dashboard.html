@@ -358,15 +358,31 @@
   .mc-block { margin-bottom: 24px; }
   .mc-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 16px 0; font-size: 12px; color: var(--muted); }
   .mc-legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .mc-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .mc-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+  .mc-legend i.none { background: transparent; }
   .mc-scroll { overflow-x: auto; padding-bottom: 4px; }
-  .mc-chart { display: flex; gap: 14px; align-items: flex-end; min-width: min-content; border-bottom: 1px solid var(--border); padding: 0 6px; }
-  .mc-col { flex: 1 0 56px; max-width: 110px; margin: 0 auto; }
-  .mc-plot { position: relative; width: 100%; }
-  .mc-seg { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; }
+  .mc-seg { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; cursor: default; transition: filter .12s; }
+  .mc-seg:hover { filter: brightness(1.12); }
+  .mc-plot { position: relative; width: 100%; max-width: 72px; margin: 0 auto; }
   .mc-lbl { position: absolute; left: 0; right: 0; height: 16px; line-height: 16px; text-align: center; font-size: 12px; font-weight: 700; pointer-events: none; }
-  .mc-names { display: flex; gap: 14px; padding: 6px 6px 0; min-width: min-content; }
-  .mc-name { flex: 1 0 56px; max-width: 110px; margin: 0 auto; text-align: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .mc-tbl { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .mc-tbl th, .mc-tbl td { padding: 0 8px; text-align: center; }
+  .mc-tbl .mc-corner, .mc-tbl .mc-rh { position: sticky; left: 0; z-index: 30; background: var(--card-bg); text-align: left; padding-left: 0; padding-right: 12px; white-space: nowrap; }
+  .mc-tbl td.mc-cc { min-width: 80px; vertical-align: bottom; border-bottom: 1px solid var(--border); }
+  .mc-tbl .mc-corner { border-bottom: 1px solid var(--border); }
+  .mc-tbl .mc-mh { min-width: 80px; padding-top: 8px; padding-bottom: 8px; font-weight: 600; font-size: 12px; color: var(--text); white-space: nowrap; border-bottom: 1px solid var(--border); }
+  .mc-tbl .mc-mh .pace { font-size: 10px; font-weight: 400; color: var(--muted); min-height: 13px; }
+  .mc-tbl tr.mc-datarow th, .mc-tbl tr.mc-datarow td { padding-top: 7px; padding-bottom: 7px; }
+  .mc-tbl tr.mc-datarow ~ tr.mc-datarow th, .mc-tbl tr.mc-datarow ~ tr.mc-datarow td { border-top: 1px solid #f0ede8; }
+  .mc-tbl .mc-rh { font-weight: 500; font-size: 12px; color: var(--text); }
+  .mc-tbl .mc-rh i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 7px; vertical-align: -1px; }
+  .mc-tbl .mc-dc b { font-weight: 600; }
+  .mc-tbl .mc-dc .pct { font-size: 10px; color: var(--muted); margin-left: 5px; }
+  .mc-tbl .mc-dc.zero b { color: var(--muted); font-weight: 400; }
+  .mc-note { font-size: 11px; color: var(--muted); margin-top: 10px; }
+  .mc-tip { position: fixed; display: none; z-index: 1000; pointer-events: none; background: #23272f; color: #fff; border-radius: 8px; padding: 8px 11px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.25); max-width: 240px; }
+  .mc-tip b { font-size: 14px; }
+  .mc-tip .sub { color: #b9c3d3; }
 </style>
 </head>
 <body>
@@ -826,14 +842,15 @@ function render(rows, headers) {
   // ---- детализация воронки по месяцам: наложенные колонки (отклики → просмотры → скрининги → интервью) ----
   if (!fnMissing.length && sortedMonths.length) {
     const MC_SERIES = [
-      { label: "Количество откликов в этом месяце", short: "Отклики", color: "#2C68CF", col: fnCols.applied },
-      { label: "Количество просмотров в этом месяце", short: "Просмотры", color: "#3A7FDC", col: fnCols.views },
-      { label: "Количество скринингов в этом месяце", short: "Скрининги", color: "#4A95EE", col: fnCols.screening },
-      { label: "Количество интервью в этом месяце", short: "Интервью", color: "#8CC6F8", col: fnCols.interview1 }
-    ];
+      { short: "Отклики",   color: "#2C68CF", col: fnCols.applied },
+      { short: "Просмотры", color: "#3A7FDC", col: fnCols.views },
+      { short: "Скрининги", color: "#4A95EE", col: fnCols.screening },
+      { short: "Собесы",    color: "#8CC6F8", col: fnCols.interview1 },
+      { short: "Офферы",    color: FN_PALETTE[4].fill, col: fnCols.offer }
+    ].map((x, i) => ({ ...x, icon: FN_STAGE_META[i].icon }));
     const MC_H = 240;   // высота области колонок, px
     const MC_LBL = 16;  // высота подписи с цифрой, px
-    const mcMonths = sortedMonths.map(([key]) => ({ key, vals: MC_SERIES.map(() => 0) }));
+    const mcMonths = sortedMonths.map(([key, count]) => ({ key, count, vals: MC_SERIES.map(() => 0) }));
     const mcIndex = {};
     mcMonths.forEach((m, i) => { mcIndex[m.key] = i; });
     rows.forEach(r => {
@@ -851,36 +868,93 @@ function render(rows, headers) {
       const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
       return lum > 0.65 ? "#1d3a5c" : "#ffffff";
     };
+    const attrEsc = str => escapeHtml(str).replace(/"/g, "&quot;");
 
-    let mcCols = "", mcNames = "";
+    let mcPlotCells = "", mcHead = "";
     mcMonths.forEach(m => {
       // сегменты с ненулевым значением; крупные рисуются раньше (ниже), мелкие — поверх
       const segs = MC_SERIES.map((s, i) => ({
-        s, v: m.vals[i], h: Math.round(m.vals[i] / mcMax * MC_H)
+        s, i, v: m.vals[i], h: Math.round(m.vals[i] / mcMax * MC_H)
       })).filter(x => x.v > 0).map(x => ({ ...x, h: Math.max(x.h, 3) }));
       segs.sort((a, b) => b.h - a.h);
-      let segHtml = "", lblHtml = "", prevLy = -Infinity;
+      let segHtml = "", lblHtml = "";
       segs.forEach((x, z) => {
-        segHtml += `<div class="mc-seg" style="height:${x.h}px;background:${x.s.color};z-index:${z + 1}" title="${escapeHtml(x.s.label)}: ${x.v}"></div>`;
+        // Сегменты одинаковой высоты (например, 1 просмотр и 1 скрининг) полностью перекрывают друг друга,
+        // поэтому в подсказке показываем все этапы этой высоты, а не только верхний
+        const group = segs.filter(o => o.h === x.h).sort((a, b) => a.i - b.i);
+        let tip = "";
+        group.forEach(g => {
+          tip += `<div style="margin-top:${tip ? 6 : 0}px">${g.s.icon} ${escapeHtml(g.s.short)}: <b>${g.v}</b> шт.</div>`;
+          if (g.i > 0) {
+            const prev = MC_SERIES[g.i - 1];
+            tip += `<div class="sub">${fmtPct(g.v, m.vals[g.i - 1])} от этапа «${escapeHtml(prev.short)}» (${m.vals[g.i - 1]} шт.)</div>`;
+          }
+        });
+        segHtml += `<div class="mc-seg" style="height:${x.h}px;background:${x.s.color};z-index:${z + 1}" data-tip="${attrEsc(tip)}"></div>`;
       });
-      // цифра в верхней части каждого сегмента; если подписи наползают друг на друга — сдвигаем вниз
-      segs.forEach((x, z) => {
-        let ly = Math.max(MC_H - x.h, prevLy + MC_LBL);
-        ly = Math.min(ly, MC_H - MC_LBL);
-        prevLy = ly;
-        const yc = ly + MC_LBL / 2;
-        let cover = x;
+      // единственная цифра на колонке — количество откликов, в верхней части колонки
+      const top = segs.find(x => x.i === 0);
+      if (top) {
+        const yc = MC_H - top.h + MC_LBL / 2;
+        let cover = top;
         segs.forEach(o => { if (MC_H - o.h <= yc) cover = o; }); // самый верхний сегмент под подписью
-        lblHtml += `<div class="mc-lbl" style="top:${ly}px;color:${mcTextOn(cover.s.color)};z-index:20">${x.v}</div>`;
-      });
-      mcCols += `<div class="mc-col"><div class="mc-plot" style="height:${MC_H}px">${segHtml}${lblHtml}</div></div>`;
-      mcNames += `<div class="mc-name">${escapeHtml(formatMonthLabel(m.key))}</div>`;
+        lblHtml = `<div class="mc-lbl" style="top:${Math.min(MC_H - top.h, MC_H - MC_LBL)}px;color:${mcTextOn(cover.s.color)};z-index:20">${top.v}</div>`;
+      }
+      const pace = weeklyPace(m.key, m.count);
+      const paceText = pace !== null ? `${Math.round(pace)} в нед` : "";
+      mcPlotCells += `<td class="mc-cc"><div class="mc-plot" style="height:${MC_H}px">${segHtml}${lblHtml}</div></td>`;
+      mcHead += `<th scope="col" class="mc-mh"><div>${escapeHtml(formatMonthLabel(m.key))}</div><div class="pace">${paceText}</div></th>`;
     });
 
+    // строки таблицы под графиком: число и (серым) доля от предыдущего этапа
+    const mcDataRows = MC_SERIES.map((sr, i) => {
+      const cells = mcMonths.map(m => {
+        const v = m.vals[i];
+        if (v === 0) return `<td class="mc-dc zero"><b>—</b></td>`; // ноль — только прочерк, без процента
+        const pct = i > 0 ? `<span class="pct">${fmtPct(v, m.vals[i - 1])}</span>` : "";
+        return `<td class="mc-dc"><b>${v}</b>${pct}</td>`;
+      }).join("");
+      return `<tr class="mc-datarow"><th scope="row" class="mc-rh"><i style="background:${sr.color}"></i>${escapeHtml(sr.short)}</th>${cells}</tr>`;
+    }).join("");
+
+    // легенда: цвет колонки + эмодзи и описание этапа (как в воронке)
+    const mcLegend = FN_STAGE_META.map((m, i) => {
+      const sw = `<i style="background:${MC_SERIES[i].color}"></i>`;
+      return `<span>${sw}${m.icon} ${escapeHtml(m.desc)}</span>`;
+    }).join("");
+
     html += '<div class="mc-block"><div class="funnel-col"><h2>Воронка по месяцам (дата подачи)</h2>';
-    html += `<div class="mc-legend">${MC_SERIES.map(s => `<span><i style="background:${s.color}"></i>${escapeHtml(s.label)}</span>`).join("")}</div>`;
-    html += `<div class="mc-scroll"><div class="mc-chart">${mcCols}</div><div class="mc-names">${mcNames}</div></div>`;
+    html += `<div class="mc-legend">${mcLegend}</div>`;
+    html += `<div class="mc-scroll"><table class="mc-tbl"><tbody>
+      <tr><td class="mc-corner"></td>${mcPlotCells}</tr>
+      <tr><th class="mc-corner"></th>${mcHead}</tr>
+      ${mcDataRows}
+    </tbody></table></div>`;
+    html += '<div class="mc-note">Серым — доля от предыдущего этапа воронки. Месяц — по дате подачи отклика.</div>';
     html += '</div></div>'; // .funnel-col, .mc-block
+
+    // подсказка при наведении на сегмент (обработчики ставятся один раз на всю страницу)
+    if (!window.__mcTipInit) {
+      window.__mcTipInit = true;
+      const tip = document.createElement("div");
+      tip.className = "mc-tip";
+      document.body.appendChild(tip);
+      const hide = () => { tip.style.display = "none"; };
+      document.addEventListener("mousemove", e => {
+        const seg = e.target && e.target.closest ? e.target.closest(".mc-seg") : null;
+        if (!seg) { hide(); return; }
+        tip.innerHTML = seg.getAttribute("data-tip") || "";
+        tip.style.display = "block";
+        const pad = 14, r = tip.getBoundingClientRect();
+        let x = e.clientX + pad, y = e.clientY + pad;
+        if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - pad;
+        if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - pad;
+        tip.style.left = Math.max(8, x) + "px";
+        tip.style.top = Math.max(8, y) + "px";
+      });
+      document.addEventListener("scroll", hide, true);
+      document.addEventListener("mouseleave", hide);
+    }
   }
 
   // month breakdown
