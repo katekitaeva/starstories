@@ -353,6 +353,20 @@
     color: var(--muted);
     font-size: 14px;
   }
+
+  /* ---------- детализация воронки по месяцам (наложенные колонки) ---------- */
+  .mc-block { margin-bottom: 24px; }
+  .mc-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 16px 0; font-size: 12px; color: var(--muted); }
+  .mc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .mc-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .mc-scroll { overflow-x: auto; padding-bottom: 4px; }
+  .mc-chart { display: flex; gap: 14px; align-items: flex-end; min-width: min-content; border-bottom: 1px solid var(--border); padding: 0 6px; }
+  .mc-col { flex: 1 0 56px; max-width: 110px; margin: 0 auto; }
+  .mc-plot { position: relative; width: 100%; }
+  .mc-seg { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 4px 4px 0 0; }
+  .mc-lbl { position: absolute; left: 0; right: 0; height: 16px; line-height: 16px; text-align: center; font-size: 12px; font-weight: 700; pointer-events: none; }
+  .mc-names { display: flex; gap: 14px; padding: 6px 6px 0; min-width: min-content; }
+  .mc-name { flex: 1 0 56px; max-width: 110px; margin: 0 auto; text-align: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -808,6 +822,66 @@ function render(rows, headers) {
       </div>
     </div>`;
   html += '</div>'; // .funnel-block
+
+  // ---- детализация воронки по месяцам: наложенные колонки (отклики → просмотры → скрининги → интервью) ----
+  if (!fnMissing.length && sortedMonths.length) {
+    const MC_SERIES = [
+      { label: "Количество откликов в этом месяце", short: "Отклики", color: "#2C68CF", col: fnCols.applied },
+      { label: "Количество просмотров в этом месяце", short: "Просмотры", color: "#3A7FDC", col: fnCols.views },
+      { label: "Количество скринингов в этом месяце", short: "Скрининги", color: "#4A95EE", col: fnCols.screening },
+      { label: "Количество интервью в этом месяце", short: "Интервью", color: "#8CC6F8", col: fnCols.interview1 }
+    ];
+    const MC_H = 240;   // высота области колонок, px
+    const MC_LBL = 16;  // высота подписи с цифрой, px
+    const mcMonths = sortedMonths.map(([key]) => ({ key, vals: MC_SERIES.map(() => 0) }));
+    const mcIndex = {};
+    mcMonths.forEach((m, i) => { mcIndex[m.key] = i; });
+    rows.forEach(r => {
+      const d = parseDateCell(r.__raw ? r.__raw[dateCol] : null, r[dateCol]);
+      if (!d || isNaN(d.getTime())) return;
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const m = mcMonths[mcIndex[k]];
+      if (!m) return;
+      MC_SERIES.forEach((s, i) => { if (isFlag(r.__raw ? r.__raw[s.col] : r[s.col])) m.vals[i]++; });
+    });
+    const mcMax = Math.max(1, ...mcMonths.map(m => Math.max(...m.vals)));
+    // тёмный или светлый текст на фоне цвета сегмента
+    const mcTextOn = hex => {
+      const n = parseInt(hex.slice(1), 16);
+      const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      return lum > 0.65 ? "#1d3a5c" : "#ffffff";
+    };
+
+    let mcCols = "", mcNames = "";
+    mcMonths.forEach(m => {
+      // сегменты с ненулевым значением; крупные рисуются раньше (ниже), мелкие — поверх
+      const segs = MC_SERIES.map((s, i) => ({
+        s, v: m.vals[i], h: Math.round(m.vals[i] / mcMax * MC_H)
+      })).filter(x => x.v > 0).map(x => ({ ...x, h: Math.max(x.h, 3) }));
+      segs.sort((a, b) => b.h - a.h);
+      let segHtml = "", lblHtml = "", prevLy = -Infinity;
+      segs.forEach((x, z) => {
+        segHtml += `<div class="mc-seg" style="height:${x.h}px;background:${x.s.color};z-index:${z + 1}" title="${escapeHtml(x.s.label)}: ${x.v}"></div>`;
+      });
+      // цифра в верхней части каждого сегмента; если подписи наползают друг на друга — сдвигаем вниз
+      segs.forEach((x, z) => {
+        let ly = Math.max(MC_H - x.h, prevLy + MC_LBL);
+        ly = Math.min(ly, MC_H - MC_LBL);
+        prevLy = ly;
+        const yc = ly + MC_LBL / 2;
+        let cover = x;
+        segs.forEach(o => { if (MC_H - o.h <= yc) cover = o; }); // самый верхний сегмент под подписью
+        lblHtml += `<div class="mc-lbl" style="top:${ly}px;color:${mcTextOn(cover.s.color)};z-index:20">${x.v}</div>`;
+      });
+      mcCols += `<div class="mc-col"><div class="mc-plot" style="height:${MC_H}px">${segHtml}${lblHtml}</div></div>`;
+      mcNames += `<div class="mc-name">${escapeHtml(formatMonthLabel(m.key))}</div>`;
+    });
+
+    html += '<div class="mc-block"><div class="funnel-col"><h2>Воронка по месяцам (дата подачи)</h2>';
+    html += `<div class="mc-legend">${MC_SERIES.map(s => `<span><i style="background:${s.color}"></i>${escapeHtml(s.label)}</span>`).join("")}</div>`;
+    html += `<div class="mc-scroll"><div class="mc-chart">${mcCols}</div><div class="mc-names">${mcNames}</div></div>`;
+    html += '</div></div>'; // .funnel-col, .mc-block
+  }
 
   // month breakdown
   if (sortedMonths.length) {
