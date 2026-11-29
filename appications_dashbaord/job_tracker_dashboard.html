@@ -355,7 +355,15 @@
   }
 
   /* ---------- детализация воронки по месяцам (наложенные колонки) ---------- */
-  .mc-block { margin-bottom: 24px; }
+  .mc-block { margin-bottom: 24px; width: 100%; }
+  .mc-block > .funnel-col { width: 100%; box-sizing: border-box; }
+  .mc-explain { margin-top: 10px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 0 20px; }
+  .mc-explain summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 13px 0; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); user-select: none; }
+  .mc-explain summary::-webkit-details-marker { display: none; }
+  .mc-explain summary::before { content: "▸"; display: inline-block; font-size: 12px; transition: transform .15s; }
+  .mc-explain[open] summary::before { transform: rotate(90deg); }
+  .mc-explain-body { padding: 2px 0 8px; }
+  .mc-explain-body p { font-size: 13px; line-height: 1.6; color: var(--text); margin: 0 0 12px 0; }
   .mc-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 16px 0; font-size: 12px; color: var(--muted); }
   .mc-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .mc-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
@@ -379,6 +387,21 @@
   .mc-tbl .mc-dc b { font-weight: 600; }
   .mc-tbl .mc-dc .pct { font-size: 10px; color: var(--muted); margin-left: 5px; }
   .mc-tbl .mc-dc.zero b { color: var(--muted); font-weight: 400; }
+  .cr-leg { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 12px; cursor: pointer; transition: opacity .12s, background .12s; }
+  .cr-leg:hover { background: #f6f4ef; }
+  .cr-leg.off { opacity: .45; text-decoration: line-through; }
+  .cr-leg.off i { filter: grayscale(1); }
+  .mc-tbl .wk { background: rgba(0, 0, 0, 0.045); }
+  .mc-tbl .mc-zone { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding-top: 4px; padding-bottom: 4px; border-bottom: none; }
+  .mc-tbl .mc-zone.wk { border-radius: 6px 6px 0 0; }
+  .mc-tbl .mc-mh.wk-h { min-width: 88px; }
+  .cr-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: 0 0 12px 0; font-size: 12px; color: var(--muted); }
+  .cr-ctl { display: inline-flex; align-items: center; gap: 8px; }
+  .cr-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .cr-segbtn { font: inherit; font-size: 13px; padding: 5px 12px; border: none; background: var(--card-bg); color: var(--text); cursor: pointer; }
+  .cr-segbtn + .cr-segbtn { border-left: 1px solid var(--border); }
+  .cr-segbtn.on { background: #2C68CF; color: #fff; }
+  .cr-select { font: inherit; font-size: 13px; color: var(--text); background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
   .mc-note { font-size: 11px; color: var(--muted); margin-top: 10px; }
   .mc-tip { position: fixed; display: none; z-index: 1000; pointer-events: none; background: #23272f; color: #fff; border-radius: 8px; padding: 8px 11px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.25); max-width: 240px; }
   .mc-tip b { font-size: 14px; }
@@ -635,6 +658,18 @@ const PROFILE_TEXT_COLOR_MAP = {
 // запасная палитра — на случай, если в данных появится профиль вне списка выше
 const PROFILE_PALETTE = ["#b3552e", "#4c7a4c", "#3f6b8f", "#a97c1f", "#7a5ea8", "#a13a3a", "#2f7d76", "#8f8f3f"];
 
+function mcExplainHtml(id, bodyHtml) {
+  const open = window.__mcExplainOpen && window.__mcExplainOpen[id];
+  return `<details class="mc-explain" data-mc-ex="${id}"${open ? " open" : ""}><summary>Что это значит</summary><div class="mc-explain-body">${bodyHtml}</div></details>`;
+}
+document.addEventListener("toggle", e => {
+  const d = e.target;
+  if (d && d.matches && d.matches("details[data-mc-ex]")) {
+    window.__mcExplainOpen = window.__mcExplainOpen || {};
+    window.__mcExplainOpen[d.getAttribute("data-mc-ex")] = d.open;
+  }
+}, true);
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, "&amp;")
@@ -839,8 +874,56 @@ function render(rows, headers) {
     </div>`;
   html += '</div>'; // .funnel-block
 
+  // ---- составная ось времени для новых блоков: старые данные — по месяцам, последний месяц — по неделям ----
+  // Недельная зона начинается с понедельника той недели, в которую попадает дата «сегодня минус месяц».
+  const tcToday = new Date(); tcToday.setHours(0, 0, 0, 0);
+  const tcBack = (() => {
+    const y = tcToday.getFullYear(), m = tcToday.getMonth() - 1;
+    const last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(tcToday.getDate(), last));
+  })();
+  const tcStart = new Date(tcBack.getFullYear(), tcBack.getMonth(), tcBack.getDate() - ((tcBack.getDay() + 6) % 7)); // понедельник
+  const tcDayLabel = d => `${d.getDate()} ${MONTH_NAMES_RU[d.getMonth()]}`;
+  const tcWeekLabel = (a, b) => a.getMonth() === b.getMonth()
+    ? `${a.getDate()}–${b.getDate()} ${MONTH_NAMES_RU[b.getMonth()]}`
+    : `${tcDayLabel(a)} – ${tcDayLabel(b)}`;
+  const tcMonthKeyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const tcDayOf = r => {
+    const d = dateCol ? parseDateCell(r.__raw ? r.__raw[dateCol] : null, r[dateCol]) : null;
+    return d && !isNaN(d.getTime()) ? new Date(d.getFullYear(), d.getMonth(), d.getDate()) : null;
+  };
+  // месяцы — только те, где есть отклики до начала недельной зоны
+  const tcMonthKeys = new Set();
+  rows.forEach(r => { const d = tcDayOf(r); if (d && d < tcStart) tcMonthKeys.add(tcMonthKeyOf(d)); });
+  const tcCols = [];
+  [...tcMonthKeys].sort().forEach(key => {
+    // месяц, в который попал старт недельной зоны, показывается неполным (до дня перед стартом)
+    const truncated = key === tcMonthKeyOf(tcStart) && tcStart.getDate() > 1;
+    tcCols.push({ kind: "month", key, label: formatMonthLabel(key), truncated });
+  });
+  for (let w = new Date(tcStart); w <= tcToday; w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7)) {
+    const end = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 6);
+    tcCols.push({ kind: "week", key: "w" + tcMonthKeyOf(w) + "-" + w.getDate(), label: tcWeekLabel(w, end), start: new Date(w), end });
+  }
+  const tcMonthsN = tcCols.filter(c => c.kind === "month").length;
+  const tcWeeksN = tcCols.length - tcMonthsN;
+  // индекс колонки, в которую попадает отклик с датой d (или -1)
+  const tcIndexOf = d => {
+    if (!d) return -1;
+    if (d < tcStart) return tcCols.findIndex(c => c.kind === "month" && c.key === tcMonthKeyOf(d));
+    return tcCols.findIndex(c => c.kind === "week" && d >= c.start && d <= c.end);
+  };
+  // скорость откликов в неделю — только для месячных колонок (для неполного месяца — по прошедшим рабочим дням)
+  const tcPace = (c, count) => {
+    if (c.kind !== "month") return null;
+    if (!c.truncated) return weeklyPace(c.key, count);
+    const [y, m] = c.key.split("-").map(Number);
+    const wd = workingDaysElapsed(y, m - 1, tcStart.getDate() - 1);
+    return wd > 0 ? (count / wd) * 5 : null;
+  };
+
   // ---- детализация воронки по месяцам: наложенные колонки (отклики → просмотры → скрининги → интервью) ----
-  if (!fnMissing.length && sortedMonths.length) {
+  if (!fnMissing.length && tcCols.length) {
     const MC_SERIES = [
       { short: "Отклики",   color: "#2C68CF", col: fnCols.applied },
       { short: "Просмотры", color: "#3A7FDC", col: fnCols.views },
@@ -850,15 +933,12 @@ function render(rows, headers) {
     ].map((x, i) => ({ ...x, icon: FN_STAGE_META[i].icon }));
     const MC_H = 240;   // высота области колонок, px
     const MC_LBL = 16;  // высота подписи с цифрой, px
-    const mcMonths = sortedMonths.map(([key, count]) => ({ key, count, vals: MC_SERIES.map(() => 0) }));
-    const mcIndex = {};
-    mcMonths.forEach((m, i) => { mcIndex[m.key] = i; });
+    const mcMonths = tcCols.map(c => ({ ...c, count: 0, vals: MC_SERIES.map(() => 0) })); // «месяцы» здесь = месяцы и недели
     rows.forEach(r => {
-      const d = parseDateCell(r.__raw ? r.__raw[dateCol] : null, r[dateCol]);
-      if (!d || isNaN(d.getTime())) return;
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const m = mcMonths[mcIndex[k]];
+      const ci = tcIndexOf(tcDayOf(r));
+      const m = mcMonths[ci];
       if (!m) return;
+      m.count++;
       MC_SERIES.forEach((s, i) => { if (isFlag(r.__raw ? r.__raw[s.col] : r[s.col])) m.vals[i]++; });
     });
     const mcMax = Math.max(1, ...mcMonths.map(m => Math.max(...m.vals)));
@@ -882,9 +962,9 @@ function render(rows, headers) {
         // Сегменты одинаковой высоты (например, 1 просмотр и 1 скрининг) полностью перекрывают друг друга,
         // поэтому в подсказке показываем все этапы этой высоты, а не только верхний
         const group = segs.filter(o => o.h === x.h).sort((a, b) => a.i - b.i);
-        let tip = "";
+        let tip = `<div class="sub">${m.kind === "week" ? "Неделя " : ""}${escapeHtml(m.label)}</div>`;
         group.forEach(g => {
-          tip += `<div style="margin-top:${tip ? 6 : 0}px">${g.s.icon} ${escapeHtml(g.s.short)}: <b>${g.v}</b> шт.</div>`;
+          tip += `<div style="margin-top:6px">${g.s.icon} ${escapeHtml(g.s.short)}: <b>${g.v}</b> шт.</div>`;
           if (g.i > 0) {
             const prev = MC_SERIES[g.i - 1];
             tip += `<div class="sub">${fmtPct(g.v, m.vals[g.i - 1])} от этапа «${escapeHtml(prev.short)}» (${m.vals[g.i - 1]} шт.)</div>`;
@@ -900,19 +980,21 @@ function render(rows, headers) {
         segs.forEach(o => { if (MC_H - o.h <= yc) cover = o; }); // самый верхний сегмент под подписью
         lblHtml = `<div class="mc-lbl" style="top:${Math.min(MC_H - top.h, MC_H - MC_LBL)}px;color:${mcTextOn(cover.s.color)};z-index:20">${top.v}</div>`;
       }
-      const pace = weeklyPace(m.key, m.count);
+      const isWk = m.kind === "week";
+      const pace = tcPace(m, m.count);
       const paceText = pace !== null ? `${Math.round(pace)} в нед` : "";
-      mcPlotCells += `<td class="mc-cc"><div class="mc-plot" style="height:${MC_H}px">${segHtml}${lblHtml}</div></td>`;
-      mcHead += `<th scope="col" class="mc-mh"><div>${escapeHtml(formatMonthLabel(m.key))}</div><div class="pace">${paceText}</div></th>`;
+      mcPlotCells += `<td class="mc-cc${isWk ? " wk" : ""}"><div class="mc-plot" style="height:${MC_H}px">${segHtml}${lblHtml}</div></td>`;
+      mcHead += `<th scope="col" class="mc-mh${isWk ? " wk wk-h" : ""}"><div>${escapeHtml(m.label)}${m.truncated ? "*" : ""}</div><div class="pace">${paceText}</div></th>`;
     });
 
     // строки таблицы под графиком: число и (серым) доля от предыдущего этапа
     const mcDataRows = MC_SERIES.map((sr, i) => {
       const cells = mcMonths.map(m => {
         const v = m.vals[i];
-        if (v === 0) return `<td class="mc-dc zero"><b>—</b></td>`; // ноль — только прочерк, без процента
+        const wk = m.kind === "week" ? " wk" : "";
+        if (v === 0) return `<td class="mc-dc zero${wk}"><b>—</b></td>`; // ноль — только прочерк, без процента
         const pct = i > 0 ? `<span class="pct">${fmtPct(v, m.vals[i - 1])}</span>` : "";
-        return `<td class="mc-dc"><b>${v}</b>${pct}</td>`;
+        return `<td class="mc-dc${wk}"><b>${v}</b>${pct}</td>`;
       }).join("");
       return `<tr class="mc-datarow"><th scope="row" class="mc-rh"><i style="background:${sr.color}"></i>${escapeHtml(sr.short)}</th>${cells}</tr>`;
     }).join("");
@@ -923,15 +1005,40 @@ function render(rows, headers) {
       return `<span>${sw}${m.icon} ${escapeHtml(m.desc)}</span>`;
     }).join("");
 
-    html += '<div class="mc-block"><div class="funnel-col"><h2>Воронка по месяцам (дата подачи)</h2>';
+    html += '<div class="mc-block"><div class="funnel-col"><h2>Воронка по месяцам и неделям (дата подачи)</h2>';
     html += `<div class="mc-legend">${mcLegend}</div>`;
     html += `<div class="mc-scroll"><table class="mc-tbl"><tbody>
+      <tr><td class="mc-corner"></td>${tcMonthsN ? `<td class="mc-zone" colspan="${tcMonthsN}">По месяцам</td>` : ""}${tcWeeksN ? `<td class="mc-zone wk" colspan="${tcWeeksN}">По неделям</td>` : ""}</tr>
       <tr><td class="mc-corner"></td>${mcPlotCells}</tr>
       <tr><th class="mc-corner"></th>${mcHead}</tr>
       ${mcDataRows}
     </tbody></table></div>`;
-    html += '<div class="mc-note">Серым — доля от предыдущего этапа воронки. Месяц — по дате подачи отклика.</div>';
-    html += '</div></div>'; // .funnel-col, .mc-block
+    html += `<div class="mc-note">Серым в ячейках — доля от предыдущего этапа воронки. Период — по дате подачи отклика. Серый фон справа — последний месяц, показанный по неделям (пн–вс).${tcCols.some(c => c.truncated) ? " Звёздочка — месяц неполный: он заканчивается перед началом недельной зоны." : ""}</div>`;
+    html += '</div>'; // .funnel-col
+    html += mcExplainHtml("funnel-months", `
+      <p>Для каждого периода показано, как отклики, отправленные в этот период, проходили воронку: сколько откликов
+      ушло, по скольким работодатель просмотрел резюме, сколько дошло до скрининга, до первого собеседования
+      и до предложения о работе.</p>
+      <p><b>Почему график разделён на две части.</b> Слева — история <b>по месяцам</b>: так видна общая динамика.
+      Справа, на сером фоне, — <b>последний месяц, разбитый по неделям</b> (с понедельника по воскресенье). Месяцы слишком
+      крупный шаг, чтобы проверять свежие гипотезы: нельзя ждать конца месяца, чтобы понять, что изменилось после
+      правки резюме или стратегии откликов. Недели дают такую проверку за 1–2 недели. Недельная зона начинается
+      с понедельника той недели, в которую попадает дата «сегодня минус месяц», и сдвигается сама по мере того, как идёт время.
+      Каждый отклик попадает ровно в одну колонку: отклики недельной зоны в месячных колонках не учитываются,
+      поэтому крайний месячный столбец может быть неполным (он помечен звёздочкой и заканчивается перед началом недель).</p>
+      <p>Сегменты <b>наложены друг на друга</b>, а не сложены: самая высокая колонка — отклики (число сверху — их количество),
+      поверх неё просмотры, затем скрининги и собесы, а совсем тонкая зелёная полоска сверху — офферы.
+      Если у двух этапов одинаковое число, они совпадают по высоте, и при наведении мыши показываются оба.
+      При наведении на сегмент видно число и долю от предыдущего этапа.</p>
+      <p>В таблице под графиком — те же данные: жирным число, серым — доля от предыдущего этапа, «—» означает ноль,
+      поэтому провалы воронки видны сразу. Под названием месяца — <b>средняя скорость откликов в неделю</b>
+      (считается так же, как в блоке «По месяцам»: по рабочим дням с учётом праздников; для неполного месяца — по рабочим
+      дням до начала недельной зоны). У недель скорость не показана: число откликов недели и так видно в таблице.</p>
+      <p>Период определяется по <b>дате подачи отклика</b>: если отклик отправлен на этой неделе, а собеседование будет
+      на следующей, оно будет учтено в той неделе, когда был отправлен отклик. Поэтому у свежих недель часть результатов ещё не пришла,
+      и их доли будут расти. Этапы считаются по отдельным отметкам в таблице, поэтому, если скрининг был без отметки
+      о просмотре (например, нашёл рекрутёр), доля от просмотров может получиться неточной.</p>`);
+    html += '</div>'; // .mc-block
 
     // подсказка при наведении на сегмент (обработчики ставятся один раз на всю страницу)
     if (!window.__mcTipInit) {
@@ -941,9 +1048,10 @@ function render(rows, headers) {
       document.body.appendChild(tip);
       const hide = () => { tip.style.display = "none"; };
       document.addEventListener("mousemove", e => {
-        const seg = e.target && e.target.closest ? e.target.closest(".mc-seg") : null;
+        const seg = e.target && e.target.closest ? e.target.closest(".mc-seg, .cr-pt") : null;
         if (!seg) { hide(); return; }
         tip.innerHTML = seg.getAttribute("data-tip") || "";
+        if (window.__crHidden) tip.querySelectorAll(".tp").forEach(el => { if (window.__crHidden[el.getAttribute("data-p")]) el.remove(); });
         tip.style.display = "block";
         const pad = 14, r = tip.getBoundingClientRect();
         let x = e.clientX + pad, y = e.clientY + pad;
@@ -954,6 +1062,235 @@ function render(rows, headers) {
       });
       document.addEventListener("scroll", hide, true);
       document.addEventListener("mouseleave", hide);
+    }
+  }
+
+  // ---- конверсия «отклик → этап воронки»: линии по месяцам и неделям; этап и разрез (все отклики / по профилям) выбираются сверху ----
+  if (!fnMissing.length && tcCols.length && profileCol) {
+    const CR_PROFILES = [
+      { name: "Agile Coach",         color: "#135338" },
+      { name: "Scrum Master",        color: "#90D59B" },
+      { name: "Transformation Lead", color: "#A6C93A" },
+      { name: "Delivery Lead",       color: "#3C78B6" },
+      { name: "Methodologist",       color: "#8C6B26" },
+      { name: "Project Manager",     color: "#4A4744" }
+    ];
+    const CR_ALL = { name: "Все отклики", color: "#2C68CF", all: true };
+    const CR_METRICS = [
+      { key: "views",     option: "Просмотры", col: fnCols.views,      what: "резюме по которым просмотрели",         base: "Конверсия отклика в просмотр", fixed: true },
+      { key: "screening", option: "Скрининги", col: fnCols.screening,  what: "дошедших до скрининга",                 base: "Конверсия отклика в скрининг" },
+      { key: "interview", option: "Собесы",    col: fnCols.interview1, what: "дошедших до первого собеседования",     base: "Конверсия отклика в собеседование" },
+      { key: "offer",     option: "Офферы",    col: fnCols.offer,      what: "закончившихся предложением о работе",   base: "Конверсия отклика в оффер" }
+    ];
+    const crTitle = (mt, mode) => mode === "all" ? `${mt.base} (все отклики, месяцы и недели)` : `${mt.base} по профилям (месяцы и недели)`;
+    const crHide = pr => (!pr.all && window.__crHidden && window.__crHidden[pr.name]) ? "display:none;" : "";
+    const CR_MIN_N = 3; // меньше откликов за период — точка полая (мало данных)
+    const crMonths = tcCols; // месяцы + недели
+    // crData[этап][профиль или "__all"] → по колонкам { n: откликов, v: из них дошли до этапа }
+    const crData = {};
+    CR_METRICS.forEach(mt => {
+      crData[mt.key] = { __all: crMonths.map(() => ({ n: 0, v: 0 })) };
+      CR_PROFILES.forEach(p => { crData[mt.key][p.name] = crMonths.map(() => ({ n: 0, v: 0 })); });
+    });
+    rows.forEach(r => {
+      const mi = tcIndexOf(tcDayOf(r));
+      if (mi < 0) return;
+      if (!isFlag(r.__raw ? r.__raw[fnCols.applied] : r[fnCols.applied])) return;
+      const pname = humanizeProfile(r[profileCol]);
+      CR_METRICS.forEach(mt => {
+        const hit = isFlag(r.__raw ? r.__raw[mt.col] : r[mt.col]);
+        // «все отклики» включают и профили вне списка из шести
+        const keys = crData[mt.key][pname] ? ["__all", pname] : ["__all"];
+        keys.forEach(k => { const c = crData[mt.key][k][mi]; c.n++; if (hit) c.v++; });
+      });
+    });
+    const crProfiles = CR_PROFILES.filter(p => crData.views[p.name].some(c => c.n > 0));
+
+    if (crProfiles.length) {
+      const n = crMonths.length, L = 46, R = 18, T = 14, B = 30, H = 300;
+      const W = Math.max(640, n * 76 + L + R);
+      const pw = W - L - R, ph = H - T - B;
+      const px = i => L + (i + 0.5) * pw / n;
+      const attrEsc2 = str => escapeHtml(str).replace(/"/g, "&quot;");
+
+      // рисует SVG для одного этапа и разреза; у просмотров ось 0–100%, у остальных масштаб подбирается по максимуму
+      const crBuild = (mt, mode) => {
+        const series = mode === "all" ? [CR_ALL] : crProfiles;
+        const dataOf = p => crData[mt.key][p.all ? "__all" : p.name];
+        const pAttr = p => p.all ? "" : ` data-cr-p="${escapeHtml(p.name)}"`;
+        let maxRate = 0;
+        series.forEach(p => dataOf(p).forEach(c => { if (c.n) maxRate = Math.max(maxRate, c.v / c.n); }));
+        const top = mt.fixed ? 1 : (maxRate <= 0.1 ? 0.1 : maxRate <= 0.2 ? 0.2 : maxRate <= 0.3 ? 0.3 : maxRate <= 0.5 ? 0.5 : 1);
+        const py = rate => T + (1 - rate / top) * ph;
+        let svg = "";
+        // серая подложка недельной зоны
+        if (tcWeeksN) {
+          const x0 = L + tcMonthsN * pw / n;
+          svg += `<rect x="${x0}" y="${T}" width="${W - R - x0}" height="${ph}" fill="rgba(0,0,0,0.045)" rx="4"/>`;
+          svg += `<text x="${(x0 + W - R) / 2}" y="${T + 11}" text-anchor="middle" font-size="10" font-weight="600" letter-spacing="0.4" style="fill:var(--muted)">ПО НЕДЕЛЯМ</text>`;
+        }
+        for (let i = 0; i <= 5; i++) {
+          const t = top * i / 5, y = py(t);
+          svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" style="stroke:var(--border)" stroke-width="1"${i === 0 ? "" : ' stroke-dasharray="3 3"'}/>`;
+          svg += `<text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11" style="fill:var(--muted)">${Math.round(t * 100)}%</text>`;
+        }
+        crMonths.forEach((k, i) => {
+          svg += `<text x="${px(i)}" y="${H - 8}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${escapeHtml(k.label)}${k.truncated ? "*" : ""}</text>`;
+        });
+        // линии (разрыв там, где у серии не было откликов в периоде)
+        series.forEach(p => {
+          let d = "", pen = false;
+          dataOf(p).forEach((c, i) => {
+            if (!c.n) { pen = false; return; }
+            d += `${pen ? "L" : "M"}${px(i).toFixed(1)} ${py(c.v / c.n).toFixed(1)} `;
+            pen = true;
+          });
+          svg += `<path${pAttr(p)} style="${crHide(p)}" d="${d}" fill="none" stroke="${p.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+        });
+        // точки: полые при малой выборке
+        series.forEach(p => dataOf(p).forEach((c, i) => {
+          if (!c.n) return;
+          const x = px(i).toFixed(1), y = py(c.v / c.n).toFixed(1);
+          svg += c.n < CR_MIN_N
+            ? `<circle${pAttr(p)} cx="${x}" cy="${y}" r="5" style="${crHide(p)}fill:var(--card-bg)" stroke="${p.color}" stroke-width="2.5"/>`
+            : `<circle${pAttr(p)} cx="${x}" cy="${y}" r="5" fill="${p.color}" style="${crHide(p)}stroke:var(--card-bg)" stroke-width="1.5"/>`;
+        }));
+        // невидимые области наведения; серии с одинаковым значением в периоде показываем в одной подсказке
+        series.forEach(p => dataOf(p).forEach((c, i) => {
+          if (!c.n) return;
+          const same = series.filter(q => { const o = dataOf(q)[i]; return o.n && o.v * c.n === c.v * o.n; });
+          let tip = `<div class="sub">${crMonths[i].kind === "week" ? "Неделя " : ""}${escapeHtml(crMonths[i].label)}</div>`;
+          same.forEach(q => {
+            const o = dataOf(q)[i];
+            tip += `<div class="tp" data-p="${escapeHtml(q.name)}" style="margin-top:6px"><div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${q.color};margin-right:6px"></span>${escapeHtml(q.name)}: <b>${fmtPct(o.v, o.n)}</b></div>`
+                 + `<div class="sub">${o.v} из ${o.n} откликов${o.n < CR_MIN_N ? " — мало данных" : ""}</div></div>`;
+          });
+          svg += `<circle class="cr-pt"${pAttr(p)} style="${crHide(p)}" cx="${px(i).toFixed(1)}" cy="${py(c.v / c.n).toFixed(1)}" r="11" fill="transparent" data-tip="${attrEsc2(tip)}"/>`;
+        }));
+        return svg;
+      };
+
+      const crSel = CR_METRICS.some(m => m.key === window.__crMetric) ? window.__crMetric : "views";
+      const crMode = window.__crMode === "all" ? "all" : "profiles";
+      const crSelMetric = CR_METRICS.find(m => m.key === crSel);
+      const crHollow = `<span><i style="background:var(--card-bg);border:2px solid var(--muted);border-radius:50%;width:8px;height:8px"></i>меньше ${CR_MIN_N} откликов за период</span>`;
+      const crLegendProfiles = crProfiles.map(p => {
+          const off = window.__crHidden && window.__crHidden[p.name];
+          return `<button type="button" class="cr-leg${off ? " off" : ""}" data-cr="${escapeHtml(p.name)}" aria-pressed="${off ? "false" : "true"}"><i style="background:${p.color};width:16px;height:4px;border-radius:2px"></i>${escapeHtml(p.name)}</button>`;
+        }).join("") + crHollow;
+      const crLegendAll = `<span><i style="background:${CR_ALL.color};width:16px;height:4px;border-radius:2px"></i>${CR_ALL.name}</span>` + crHollow;
+      const crStar = tcCols.some(c => c.truncated) ? " Звёздочка — месяц неполный." : "";
+      let crViews = "";
+      CR_METRICS.forEach(mt => ["profiles", "all"].forEach(mode => {
+        const shown = mt.key === crSel && mode === crMode;
+        const noteHead = mode === "all"
+          ? `Точка — доля всех откликов периода (с любым профилем), ${mt.what}.`
+          : `Точка — доля откликов периода с этим профилем, ${mt.what}.`;
+        const noteTail = mode === "all" ? "" : " Профили без откликов в периоде на графике пропущены. Нажимай на профили в легенде, чтобы скрывать и возвращать линии.";
+        crViews += `<div class="cr-view" data-cr-metric="${mt.key}" data-cr-mode="${mode}" style="${shown ? "" : "display:none"}">
+          <div class="mc-scroll"><svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${W}px;height:auto;display:block" role="img" aria-label="${escapeHtml(crTitle(mt, mode))}">${crBuild(mt, mode)}</svg></div>
+          <div class="mc-note">${noteHead} Период — по дате подачи. Серая зона справа — последний месяц по неделям (пн–вс).${crStar}${noteTail}${mt.fixed ? "" : " Масштаб оси подстроен под максимум этого графика."}</div>
+        </div>`;
+      }));
+
+      html += `<div class="mc-block cr-block"><div class="funnel-col"><h2 class="cr-title">${escapeHtml(crTitle(crSelMetric, crMode))}</h2>`;
+      html += `<div class="cr-controls">
+        <span class="cr-ctl"><label for="cr-metric-select">Конверсия отклика в:</label><select id="cr-metric-select" class="cr-select">${CR_METRICS.map(mt => `<option value="${mt.key}" data-base="${escapeHtml(mt.base)}"${mt.key === crSel ? " selected" : ""}>${escapeHtml(mt.option)}</option>`).join("")}</select></span>
+        <span class="cr-ctl"><span>Разрез:</span><span class="cr-seg" role="group" aria-label="Разрез">
+          <button type="button" class="cr-segbtn${crMode === "profiles" ? " on" : ""}" data-cr-mode="profiles" aria-pressed="${crMode === "profiles"}">По профилям</button>
+          <button type="button" class="cr-segbtn${crMode === "all" ? " on" : ""}" data-cr-mode="all" aria-pressed="${crMode === "all"}">Все отклики</button>
+        </span></span>
+      </div>`;
+      html += `<div class="mc-legend cr-legend" data-cr-legend="profiles" style="${crMode === "profiles" ? "" : "display:none"}">${crLegendProfiles}</div>`;
+      html += `<div class="mc-legend cr-legend" data-cr-legend="all" style="${crMode === "all" ? "" : "display:none"}">${crLegendAll}</div>`;
+      html += crViews;
+      if (!window.__crInit) {
+        window.__crInit = true;
+        // показывает нужный график, легенду, заголовок под текущий выбор этапа и разреза
+        const crApply = block => {
+          const metric = window.__crMetric || "views", mode = window.__crMode === "all" ? "all" : "profiles";
+          block.querySelectorAll(".cr-view").forEach(v => {
+            v.style.display = (v.getAttribute("data-cr-metric") === metric && v.getAttribute("data-cr-mode") === mode) ? "" : "none";
+          });
+          block.querySelectorAll("[data-cr-legend]").forEach(l => {
+            l.style.display = l.getAttribute("data-cr-legend") === mode ? "" : "none";
+          });
+          block.querySelectorAll(".cr-segbtn").forEach(b => {
+            const on = b.getAttribute("data-cr-mode") === mode;
+            b.classList.toggle("on", on);
+            b.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          const sel = block.querySelector(".cr-select");
+          if (sel && sel.value !== metric) sel.value = metric;
+          const t = block.querySelector(".cr-title");
+          if (t) {
+            const base = (sel && sel.options[sel.selectedIndex]) ? sel.options[sel.selectedIndex].getAttribute("data-base") : null;
+            if (base) t.textContent = mode === "all" ? `${base} (все отклики, месяцы и недели)` : `${base} по профилям (месяцы и недели)`;
+          }
+        };
+        document.addEventListener("click", e => {
+          const target = e.target && e.target.closest ? e.target : null;
+          if (!target) return;
+          // кнопки профилей в легенде: скрыть / вернуть линию
+          const btn = target.closest(".cr-leg");
+          if (btn) {
+            const name = btn.getAttribute("data-cr");
+            window.__crHidden = window.__crHidden || {};
+            const off = !window.__crHidden[name];
+            window.__crHidden[name] = off;
+            btn.classList.toggle("off", off);
+            btn.setAttribute("aria-pressed", off ? "false" : "true");
+            const block = btn.closest(".cr-block");
+            if (!block) return;
+            block.querySelectorAll("[data-cr-p]").forEach(el => {
+              if (el.getAttribute("data-cr-p") === name) el.style.display = off ? "none" : "";
+            });
+            return;
+          }
+          // переключатель разреза: по профилям / все отклики
+          const seg = target.closest(".cr-segbtn");
+          if (seg) {
+            window.__crMode = seg.getAttribute("data-cr-mode") === "all" ? "all" : "profiles";
+            const block = seg.closest(".cr-block");
+            if (block) crApply(block);
+          }
+        });
+        // выбор этапа воронки в выпадающем списке
+        document.addEventListener("change", e => {
+          const sel = e.target && e.target.closest ? e.target.closest(".cr-select") : null;
+          if (!sel) return;
+          window.__crMetric = sel.value;
+          const block = sel.closest(".cr-block");
+          if (block) crApply(block);
+        });
+      }
+      html += '</div>'; // .funnel-col
+      html += mcExplainHtml("profile-conversion", `
+        <p>График показывает, <b>какая доля откликов дошла до выбранного этапа воронки</b>. Этап выбирается в выпадающем
+        списке над графиком: <b>просмотры</b> (работодатель открыл резюме), <b>скрининги</b>, <b>собесы</b> (первое интервью)
+        и <b>офферы</b>. Рядом переключатель <b>«Разрез»</b>: <b>«Все отклики»</b> показывает одну общую линию, а <b>«По профилям»</b> —
+        отдельную линию для каждого профиля, и тогда над графиком появляются кнопки профилей.</p>
+        <p><b>По профилям</b> можно сравнивать «качество» профилей независимо от количества откликов: например, по одному профилю было
+        50 откликов, по другому — 5, но важно, как часто они доходят до следующего шага. <b>«Все отклики»</b> — это общая конверсия
+        по всем откликам, включая профили, которых нет в списке из шести (например, AI Integrator или «Не определено»), поэтому
+        число откликов в общей линии может быть больше суммы по шести линиям.</p>
+        <p><b>Почему ось разделена на две части.</b> Слева — история <b>по месяцам</b>, справа, на сером фоне, —
+        <b>последний месяц по неделям</b> (пн–вс). Так же устроен блок «Воронка по месяцам и неделям» выше: месяцы показывают общую
+        динамику, а недели позволяют проверить свежую гипотезу за 1–2 недели, не дожидаясь конца месяца. Недельная зона
+        начинается с понедельника той недели, в которую попадает дата «сегодня минус месяц», и сдвигается со временем.
+        Точки стоят на равном расстоянии друг от друга, а серый фон показывает, где шаг стал недельным; линии идут
+        через границу непрерывно, но на неделях выборка меньше, поэтому они прыгают сильнее.</p>
+        <p>Значение точки — число откликов за период, дошедших до выбранного этапа, делённое на все отклики
+        за период (по дате подачи; в разрезе по профилям — только отклики этого профиля). Учитываются только отклики с отметкой «отправила резюме», поэтому отклики,
+        где меня нашёл рекрутёр, сюда не входят. Если в периоде не было откликов, точки нет, и линия в этом месте обрывается.</p>
+        <p><b>Масштаб оси.</b> Для просмотров ось всегда 0–100%. Скрининги, собесы и офферы встречаются заметно реже, и на шкале
+        до 100% все линии прижались бы к низу, поэтому для них верхняя граница оси подбирается по максимальному значению
+        (10%, 20%, 30%, 50% или 100%) — смотри на подписи слева. Так нельзя напрямую сравнивать высоту линий между разными этапами.
+        Пока этап не наступил (например, по свежим неделям собеседований ещё нет), значения будут занижены и будут расти.</p>
+        <p><b>Полая точка</b> — меньше 3 откликов за период: процент при такой выборке сильно скачет (один отклик — это
+        0% или 100%), поэтому выводы по таким точкам делать рано. На неделях таких точек будет много. При наведении видно «N из M откликов».</p>
+        <p>В разрезе по профилям, если линий слишком много, нажимай на названия профилей в легенде — линия скроется, повторное нажатие вернёт её.</p>`);
+      html += '</div>'; // .mc-block
     }
   }
 
